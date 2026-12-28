@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -60,6 +59,18 @@
     }
     .tab-content.active {
       display: block;
+    }
+    .drag-handle {
+      display: none;
+    }
+    .reorder-active .drag-handle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .reorder-active .sortable-item {
+      border-style: dashed !important;
+      border-color: #93C5FD !important;
     }
     .sortable-ghost {
       opacity: 0.4;
@@ -214,7 +225,7 @@
           </div>
         </div>
 
-        <!-- 1번 & 4번: 월별 순자산 스냅샷 추이 & 저축 vs 변동 분리 -->
+        <!-- 월별 순자산 스냅샷 추이 & 저축 vs 변동 분리 -->
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div>
@@ -247,6 +258,14 @@
 
       <!-- ==================== TAB 2: 자산·부채 ==================== -->
       <section id="tab-assets" class="tab-content space-y-3.5">
+        <!-- 순서 조절 토글 바 -->
+        <div class="flex items-center justify-between bg-white rounded-2xl px-3.5 py-2.5 shadow-sm border border-slate-100">
+          <span class="text-[11px] text-slate-500 font-medium">자산·부채 항목 순서 조절</span>
+          <button id="btnReorderAssets" type="button" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 active:scale-95 transition">
+            ↕ 순서 변경
+          </button>
+        </div>
+
         <!-- 자산 카드 -->
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
           <div class="flex items-center justify-between mb-2">
@@ -310,19 +329,49 @@
 
       <!-- ==================== TAB 3: 수입·지출 ==================== -->
       <section id="tab-cashflow" class="tab-content space-y-3.5">
+        <!-- 연도 전환 바 + 전년 복사 + 순서 변경 -->
+        <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 space-y-2.5">
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1">
+              <button id="btnPrevCfYear" type="button" class="w-7 h-7 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-navy font-bold text-xs disabled:opacity-35 transition" title="이전 연도">◀</button>
+              <select id="selectCfYear" class="input-cream px-2 py-1 text-xs font-extrabold text-navy"></select>
+              <button id="btnNextCfYear" type="button" class="w-7 h-7 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-navy font-bold text-xs disabled:opacity-35 transition" title="다음 연도">▶</button>
+            </div>
+            <div class="flex items-center gap-1">
+              <button id="btnReorderCashflow" type="button" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 active:scale-95 transition">↕ 순서</button>
+              <button id="btnDeleteCfYear" type="button" class="hidden text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600 px-2 py-1 rounded-lg transition" title="현재 연도 삭제">삭제</button>
+              <button id="btnToggleAddCfYear" type="button" class="text-[11px] font-bold bg-blue-50 hover:bg-blue-100 text-navy px-2 py-1 rounded-lg active:scale-95 transition">+ 연도</button>
+            </div>
+          </div>
+          <p id="cfYearNotice" class="hidden text-[10px] text-amber-700 bg-amber-50 border border-amber-200/70 rounded-lg px-2.5 py-1"></p>
+          <div id="addCfYearForm" class="hidden pt-2 border-t border-slate-100 space-y-2">
+            <div class="grid grid-cols-3 gap-2">
+              <input id="inputNewCfYear" type="number" min="2000" max="2100" placeholder="연도 (예: 2027)" class="input-field px-2.5 py-1.5 text-center text-xs font-bold text-navy">
+              <select id="selectCopyFromYear" class="input-cream col-span-2 px-2 py-1.5 text-xs font-semibold text-slate-700"></select>
+            </div>
+            <button id="btnSubmitAddCfYear" type="button" class="w-full py-1.5 rounded-xl bg-navy text-white text-xs font-semibold active:scale-95 transition">연도 생성</button>
+          </div>
+        </div>
+
         <!-- 월 요약 배너 -->
-        <div class="bg-navy text-white rounded-2xl p-4 shadow-sm grid grid-cols-3 gap-2 text-center">
-          <div>
-            <p class="text-[10px] text-slate-300">월 총수입</p>
-            <p id="cfTotalIncome" class="text-sm font-bold mt-0.5">0만원</p>
+        <div class="bg-navy text-white rounded-2xl p-4 shadow-sm space-y-1.5">
+          <div class="flex items-center justify-between text-[10px] text-slate-300 border-b border-white/10 pb-1.5">
+            <span id="cfBannerYearTitle" class="font-bold text-white">2026년 월평균 수입·지출</span>
+            <span>단위: 만원</span>
           </div>
-          <div>
-            <p class="text-[10px] text-slate-300">월 총지출</p>
-            <p id="cfTotalExpense" class="text-sm font-bold text-rose-300 mt-0.5">0만원</p>
-          </div>
-          <div>
-            <p class="text-[10px] text-slate-300">월 순저축</p>
-            <p id="cfMonthlySavings" class="text-sm font-bold text-emerald-300 mt-0.5">0만원</p>
+          <div class="grid grid-cols-3 gap-2 text-center pt-0.5">
+            <div>
+              <p class="text-[10px] text-slate-300">월 총수입</p>
+              <p id="cfTotalIncome" class="text-sm font-bold mt-0.5">0만원</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-slate-300">월 총지출</p>
+              <p id="cfTotalExpense" class="text-sm font-bold text-rose-300 mt-0.5">0만원</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-slate-300">월 순저축</p>
+              <p id="cfMonthlySavings" class="text-sm font-bold text-emerald-300 mt-0.5">0만원</p>
+            </div>
           </div>
         </div>
 
@@ -418,7 +467,38 @@
           <div id="statCashflowBreakdown" class="space-y-2"></div>
         </div>
 
-        <!-- 통계 3: 월별 자산 추가(증감) 내역 -->
+        <!-- 통계 3: 연도별 수입·지출·총자산 비교 통계 -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-navy flex items-center gap-1.5">
+                <span class="w-1.5 h-4 bg-indigo-500 rounded-full inline-block"></span>
+                연도별 수입·지출·자산 통계
+              </h2>
+              <p class="text-[10px] text-slate-400 mt-0.5">월평균 수입/지출 및 연도별 최종 총자산·순자산</p>
+            </div>
+          </div>
+          <div class="h-48 relative">
+            <canvas id="yearlyCompareChart"></canvas>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-[11px] text-right">
+              <thead>
+                <tr class="text-slate-500 border-b border-slate-200">
+                  <th class="text-left py-1.5">연도</th>
+                  <th class="py-1.5">월수입</th>
+                  <th class="py-1.5">월지출</th>
+                  <th class="py-1.5">저축률</th>
+                  <th class="py-1.5 text-navy">총자산</th>
+                  <th class="py-1.5 text-emerald-700">순자산</th>
+                </tr>
+              </thead>
+              <tbody id="statYearlySummaryBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 통계 4: 월별 자산 추가(증감) 내역 -->
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-sm font-bold text-navy flex items-center gap-1.5">
@@ -535,12 +615,15 @@
       <!-- ==================== TAB 5: 예적금 계산기 ==================== -->
       <section id="tab-savings" class="tab-content space-y-3.5">
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-          <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center justify-between gap-2 mb-2">
             <div>
               <h2 class="text-sm font-bold text-navy">예적금 만기 계산기</h2>
               <p class="text-[10px] text-slate-400">적금(정액적립식) · 예금(거치식) 단리 기준</p>
             </div>
-            <span id="savTotalMaturity" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">0원</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="btnReorderSavings" type="button" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 active:scale-95 transition">↕ 순서</button>
+              <span id="savTotalMaturity" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">0원</span>
+            </div>
           </div>
           <div id="savingsList" class="space-y-3"></div>
           <button id="btnToggleAddSaving" type="button" class="mt-3 w-full py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-xs font-semibold text-navy transition">
@@ -626,7 +709,7 @@
         <div class="flex items-center justify-between">
           <div>
             <h3 class="text-sm font-bold text-navy">버전 기록</h3>
-            <p id="versionModalCurrent" class="text-[11px] text-slate-400">현재 버전 v1.0</p>
+            <p id="versionModalCurrent" class="text-[11px] text-slate-400">현재 버전 v1.1</p>
           </div>
           <button id="btnCloseVersionX" type="button" class="text-slate-400 hover:text-slate-600 p-1">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -649,10 +732,12 @@
         version: 'v1.1',
         date: '2026-12-28',
         changes: [
+          '통계 탭: 연도별 수입·지출·저축률·총자산·순자산 비교 차트 및 요약 표 추가',
+          '탭별 순서 변경 버튼 추가 (버튼 클릭 시에만 드래그 핸들 표시 및 순서 조절 활성화)',
+          '수입·지출 탭: 상단 연도 전환 바 및 전년 항목 복사(+ 연도 추가) 기능 추가',
           '예적금 탭: 주택청약 등 만기 없는 상품용 \'적금(만기없음)\' 유형 추가 (시작 연월 기준 매월 자동 누적)',
           '예적금 탭 및 자산·부채 연동 카드의 누적 금액을 원금 + 이자(세후) 방식으로 상세 표시',
           '통계 탭: 자산 카테고리별 통계 및 총자산 배지에 전월대비 증감액을 괄호로 표시 (기록 없을 시 0만원)',
-          '자산·부채, 수입·지출, 예적금 목록 드래그 앤 드롭 순서 변경 기능 추가 (모바일 터치·PC 마우스 지원)',
         ],
       },
       {
@@ -736,13 +821,98 @@
     };
 
     const ASSET_CATEGORIES = ['유동성', '예적금', '투자자산', '부동산', '연금/장기', '기타자산'];
-    const DRAG_HANDLE_HTML = `<span class="drag-handle cursor-grab active:cursor-grabbing text-slate-300 hover:text-slate-500 p-0.5 touch-none shrink-0" title="드래그하여 순서 변경"><svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M7 4a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm9-12a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"/></svg></span>`;
-    let state = loadState();
+    const DRAG_HANDLE_HTML = `<span class="drag-handle cursor-grab active:cursor-grabbing text-blue-500 hover:text-navy p-0.5 touch-none shrink-0" title="드래그하여 순서 변경"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M7 4a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm9-12a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"/></svg></span>`;
+
+    function getCurrentYearStr() {
+      return String(new Date().getFullYear());
+    }
+
+    function cloneCashflowBucket(src) {
+      return {
+        incomes: JSON.parse(JSON.stringify(Array.isArray(src?.incomes) ? src.incomes : [])),
+        fixedExpenses: JSON.parse(JSON.stringify(Array.isArray(src?.fixedExpenses) ? src.fixedExpenses : [])),
+        variableExpenses: JSON.parse(JSON.stringify(Array.isArray(src?.variableExpenses) ? src.variableExpenses : [])),
+        annualExpenses: JSON.parse(JSON.stringify(Array.isArray(src?.annualExpenses) ? src.annualExpenses : [])),
+      };
+    }
+
+    function ensureCashflowByYear(targetState) {
+      if (!targetState.cashflowByYear || typeof targetState.cashflowByYear !== 'object' || Object.keys(targetState.cashflowByYear).length === 0) {
+        const curY = getCurrentYearStr();
+        targetState.cashflowByYear = {
+          [curY]: cloneCashflowBucket({
+            incomes: Array.isArray(targetState.incomes) ? targetState.incomes : DEFAULT_STATE.incomes,
+            fixedExpenses: Array.isArray(targetState.fixedExpenses) ? targetState.fixedExpenses : DEFAULT_STATE.fixedExpenses,
+            variableExpenses: Array.isArray(targetState.variableExpenses) ? targetState.variableExpenses : DEFAULT_STATE.variableExpenses,
+            annualExpenses: Array.isArray(targetState.annualExpenses) ? targetState.annualExpenses : DEFAULT_STATE.annualExpenses,
+          }),
+        };
+      } else {
+        Object.keys(targetState.cashflowByYear).forEach(y => {
+          const b = targetState.cashflowByYear[y] || {};
+          if (!Array.isArray(b.incomes)) b.incomes = [];
+          if (!Array.isArray(b.fixedExpenses)) b.fixedExpenses = [];
+          if (!Array.isArray(b.variableExpenses)) b.variableExpenses = [];
+          if (!Array.isArray(b.annualExpenses)) b.annualExpenses = [];
+          targetState.cashflowByYear[y] = b;
+        });
+      }
+      return targetState;
+    }
+
+    let state = ensureCashflowByYear(loadState());
+    let selectedCashflowYear = getBaseCashflowYear();
     let charts = {};
+    let sortableInstances = {};
+    const reorderMode = { assets: false, cashflow: false, savings: false };
     let cloudSaveHandler = null;
     let isRemoteUpdating = false;
     let cloudSaveTimer = null;
     let pendingDeleteAction = null;
+
+    function getSortedCashflowYears() {
+      ensureCashflowByYear(state);
+      return Object.keys(state.cashflowByYear).sort((a, b) => Number(a) - Number(b));
+    }
+
+    // 요약 및 통계(10년 예측) 탭이 참조하는 기준 연도 (올해 우선, 없으면 가장 최근 연도)
+    function getBaseCashflowYear() {
+      const years = getSortedCashflowYears();
+      const curY = getCurrentYearStr();
+      if (state.cashflowByYear[curY]) return curY;
+      return years[years.length - 1] || curY;
+    }
+
+    function getCashflowData(year) {
+      ensureCashflowByYear(state);
+      const y = String(year || getBaseCashflowYear());
+      if (!state.cashflowByYear[y]) {
+        const baseY = getBaseCashflowYear();
+        return state.cashflowByYear[baseY];
+      }
+      return state.cashflowByYear[y];
+    }
+
+    function syncRootCashflowFromBaseYear() {
+      const base = getCashflowData(getBaseCashflowYear());
+      state.incomes = base.incomes;
+      state.fixedExpenses = base.fixedExpenses;
+      state.variableExpenses = base.variableExpenses;
+      state.annualExpenses = base.annualExpenses;
+    }
+
+    function computeCashflowSummary(cf) {
+      const monthlyIncome = (cf.incomes || []).reduce((sum, i) => {
+        const amt = Number(i.amount) || 0;
+        return sum + (i.freq === 'year' ? amt / 12 : amt);
+      }, 0);
+      const fixedExp = (cf.fixedExpenses || []).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+      const variableExp = (cf.variableExpenses || []).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+      const annualExpMonthly = (cf.annualExpenses || []).reduce((sum, e) => sum + (Number(e.amount) || 0), 0) / 12;
+      const monthlyExpense = fixedExp + variableExp + annualExpMonthly;
+      const monthlySavings = monthlyIncome - monthlyExpense;
+      return { monthlyIncome, fixedExp, variableExp, annualExpMonthly, monthlyExpense, monthlySavings };
+    }
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -776,6 +946,7 @@
     }
 
     function saveState() {
+      syncRootCashflowFromBaseYear();
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
@@ -793,10 +964,14 @@
     window.applyRemoteState = function(remoteState) {
       if (!remoteState || !Array.isArray(remoteState.assets)) return;
       isRemoteUpdating = true;
-      state = remoteState;
+      state = ensureCashflowByYear(remoteState);
       if (!Array.isArray(state.goals)) state.goals = JSON.parse(JSON.stringify(DEFAULT_STATE.goals));
       if (!Array.isArray(state.snapshots)) state.snapshots = [];
       if (!state.forecast) state.forecast = JSON.parse(JSON.stringify(DEFAULT_STATE.forecast));
+      if (!state.cashflowByYear[selectedCashflowYear]) {
+        selectedCashflowYear = getBaseCashflowYear();
+      }
+      syncRootCashflowFromBaseYear();
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
       onDataChange(true);
       isRemoteUpdating = false;
@@ -841,6 +1016,16 @@
         return rem > 0 ? `${sign}${uk}억 ${rem.toLocaleString()}만원` : `${sign}${uk}억원`;
       }
       return `${sign}${abs.toLocaleString()}만원`;
+    }
+
+    function fmtShortWonFromMan(val) {
+      const num = Math.round(Number(val) || 0);
+      const sign = num < 0 ? '-' : '';
+      const abs = Math.abs(num);
+      if (abs >= 10000) {
+        return `${sign}${(abs / 10000).toFixed(2).replace(/\.00$/, '')}억`;
+      }
+      return `${sign}${abs.toLocaleString()}만`;
     }
 
     function getCurrentYM() {
@@ -971,16 +1156,10 @@
       const netWorth = totalAssets - totalDebts;
       const debtRatio = totalAssets > 0 ? (totalDebts / totalAssets) * 100 : 0;
 
-      const monthlyIncome = state.incomes.reduce((sum, i) => {
-        const amt = Number(i.amount) || 0;
-        return sum + (i.freq === 'year' ? amt / 12 : amt);
-      }, 0);
-
-      const fixedExp = state.fixedExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-      const variableExp = state.variableExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-      const annualExpMonthly = state.annualExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0) / 12;
-      const monthlyExpense = fixedExp + variableExp + annualExpMonthly;
-      const monthlySavings = monthlyIncome - monthlyExpense;
+      // 요약·통계는 기준 연도(올해 우선) 데이터 사용
+      const baseYear = getBaseCashflowYear();
+      const baseCf = getCashflowData(baseYear);
+      const { monthlyIncome, fixedExp, variableExp, annualExpMonthly, monthlyExpense, monthlySavings } = computeCashflowSummary(baseCf);
       const savingsRate = monthlyIncome > 0 ? (monthlySavings / monthlyIncome) * 100 : 0;
 
       // Savings after-tax interest distribution per year
@@ -1068,6 +1247,8 @@
       }
 
       return {
+        baseYear,
+        baseCf,
         categoryTotals,
         totalAssets,
         totalDebts,
@@ -1075,6 +1256,9 @@
         netWorth,
         debtRatio,
         monthlyIncome,
+        fixedExp,
+        variableExp,
+        annualExpMonthly,
         monthlyExpense,
         monthlySavings,
         savingsRate,
@@ -1111,7 +1295,7 @@
         emBadge.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700';
       }
 
-      const loanPayment = state.fixedExpenses
+      const loanPayment = (calc.baseCf.fixedExpenses || [])
         .filter(e => e.name && (e.name.includes('대출') || e.name.includes('원리금')))
         .reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
       const dsrPct = calc.monthlyIncome > 0 ? (loanPayment / calc.monthlyIncome) * 100 : 0;
@@ -1210,7 +1394,7 @@
         }
       });
 
-      // 1번 & 4번: 월별 스냅샷 추이 및 저축 vs 변동 분리 표시
+      // 월별 스냅샷 추이 및 저축 vs 변동 분리 표시
       if (!Array.isArray(state.snapshots)) state.snapshots = [];
       const snaps = [...state.snapshots].sort((a, b) => a.ym.localeCompare(b.ym));
       const diffEl = document.getElementById('snapshotDiffText');
@@ -1228,7 +1412,6 @@
         const colorCls = diff >= 0 ? 'text-emerald-600' : 'text-rose-600';
         diffEl.innerHTML = `${prev.ym} 대비 <strong class="${colorCls}">${sign} ${fmtWonFromMan(Math.abs(diff))} (${pct.toFixed(1)}%)</strong>`;
 
-        // 4번: 저축 누적 vs 평가손익/변동 분리
         const saved = Number(curr.monthlySavings) || 0;
         const gain = diff - saved;
         boxEl.classList.remove('hidden');
@@ -1351,6 +1534,7 @@
           showToast('자산 항목을 삭제했습니다.');
         });
       }));
+
       // 예적금 탭 자동 연동 항목 렌더링 (시작월 기준 누적 금액 표시, 수정/삭제는 예적금 탭에서 수행)
       if (Array.isArray(calc.savingsItems) && calc.savingsItems.length > 0) {
         const linkedHtml = calc.savingsItems.map(item => {
@@ -1418,14 +1602,68 @@
       }));
     }
 
-    function renderCashflow(calc) {
-      document.getElementById('cfTotalIncome').textContent = `${Math.round(calc.monthlyIncome).toLocaleString()}만원`;
-      document.getElementById('cfTotalExpense').textContent = `${Math.round(calc.monthlyExpense).toLocaleString()}만원`;
-      document.getElementById('cfMonthlySavings').textContent = `${Math.round(calc.monthlySavings).toLocaleString()}만원`;
+    function updateCashflowBannerOnly() {
+      const cf = getCashflowData(selectedCashflowYear);
+      const sum = computeCashflowSummary(cf);
+      const titleEl = document.getElementById('cfBannerYearTitle');
+      if (titleEl) titleEl.textContent = `${selectedCashflowYear}년 월평균 수입·지출`;
+      document.getElementById('cfTotalIncome').textContent = `${Math.round(sum.monthlyIncome).toLocaleString()}만원`;
+      document.getElementById('cfTotalExpense').textContent = `${Math.round(sum.monthlyExpense).toLocaleString()}만원`;
+      document.getElementById('cfMonthlySavings').textContent = `${Math.round(sum.monthlySavings).toLocaleString()}만원`;
+    }
+
+    function renderCashflow() {
+      const years = getSortedCashflowYears();
+      if (!state.cashflowByYear[selectedCashflowYear]) {
+        selectedCashflowYear = getBaseCashflowYear();
+      }
+      const baseYear = getBaseCashflowYear();
+      const curIdx = years.indexOf(selectedCashflowYear);
+
+      // 연도 전환 바 업데이트
+      const selYearEl = document.getElementById('selectCfYear');
+      const prevBtn = document.getElementById('btnPrevCfYear');
+      const nextBtn = document.getElementById('btnNextCfYear');
+      const delYearBtn = document.getElementById('btnDeleteCfYear');
+      const noticeEl = document.getElementById('cfYearNotice');
+      const copySelEl = document.getElementById('selectCopyFromYear');
+      const newYearInput = document.getElementById('inputNewCfYear');
+
+      if (selYearEl) {
+        selYearEl.innerHTML = years.map(y => `<option value="${y}" ${y === selectedCashflowYear ? 'selected' : ''}>${y}년${y === baseYear ? ' (기준)' : ''}</option>`).join('');
+      }
+      if (prevBtn) prevBtn.disabled = curIdx <= 0;
+      if (nextBtn) nextBtn.disabled = curIdx < 0 || curIdx >= years.length - 1;
+      if (delYearBtn) {
+        if (years.length > 1) delYearBtn.classList.remove('hidden');
+        else delYearBtn.classList.add('hidden');
+      }
+      if (noticeEl) {
+        if (selectedCashflowYear !== baseYear) {
+          noticeEl.textContent = `${selectedCashflowYear}년 내역을 편집 중입니다. (요약·통계 탭은 ${baseYear}년 기준으로 계산됩니다)`;
+          noticeEl.classList.remove('hidden');
+        } else {
+          noticeEl.classList.add('hidden');
+        }
+      }
+      if (copySelEl) {
+        copySelEl.innerHTML = [
+          ...[...years].reverse().map(y => `<option value="${y}" ${y === selectedCashflowYear ? 'selected' : ''}>${y}년 항목 그대로 복사</option>`),
+          `<option value="__empty__">빈 항목으로 시작</option>`,
+        ].join('');
+      }
+      if (newYearInput && !newYearInput.value) {
+        const maxY = Number(years[years.length - 1]) || Number(getCurrentYearStr());
+        newYearInput.value = String(maxY + 1);
+      }
+
+      updateCashflowBannerOnly();
+
+      const cf = getCashflowData(selectedCashflowYear);
 
       // Income
       const iEl = document.getElementById('incomeList');
-      iEl.innerHTML = state.incomes.map((item, idx) => `
+      iEl.innerHTML = cf.incomes.map((item, idx) => `
         <div class="sortable-item flex items-center gap-1 bg-slate-50 p-2 rounded-xl border border-slate-100">
           ${DRAG_HANDLE_HTML}
           <select data-i-freq="${idx}" class="input-cream px-1.5 py-1 text-[10px] font-semibold">
@@ -1441,22 +1679,22 @@
       `).join('');
 
       iEl.querySelectorAll('[data-i-freq]').forEach(el => el.addEventListener('change', (e) => {
-        state.incomes[Number(e.target.dataset.iFreq)].freq = e.target.value;
+        cf.incomes[Number(e.target.dataset.iFreq)].freq = e.target.value;
         onDataChange(false);
       }));
       iEl.querySelectorAll('[data-i-name]').forEach(el => el.addEventListener('change', (e) => {
-        state.incomes[Number(e.target.dataset.iName)].name = e.target.value;
+        cf.incomes[Number(e.target.dataset.iName)].name = e.target.value;
         onDataChange(false);
       }));
       iEl.querySelectorAll('[data-i-amt]').forEach(el => el.addEventListener('input', (e) => {
-        state.incomes[Number(e.target.dataset.iAmt)].amount = Number(e.target.value) || 0;
+        cf.incomes[Number(e.target.dataset.iAmt)].amount = Number(e.target.value) || 0;
         onDataChange(false);
       }));
       iEl.querySelectorAll('[data-i-del]').forEach(el => el.addEventListener('click', (e) => {
         const i = Number(e.currentTarget.dataset.iDel);
-        const label = state.incomes[i]?.name || '수입';
+        const label = cf.incomes[i]?.name || '수입';
         requestDelete(label, () => {
-          state.incomes.splice(i, 1);
+          cf.incomes.splice(i, 1);
           onDataChange(true);
           showToast('수입 항목을 삭제했습니다.');
         });
@@ -1465,7 +1703,8 @@
       // Helper for expense groups
       function bindExpenseGroup(containerId, listKey) {
         const el = document.getElementById(containerId);
-        el.innerHTML = state[listKey].map((item, idx) => `
+        const list = cf[listKey];
+        el.innerHTML = list.map((item, idx) => `
           <div class="sortable-item flex items-center gap-1 bg-slate-50 p-2 rounded-xl border border-slate-100">
             ${DRAG_HANDLE_HTML}
             <input data-eg-name="${idx}" type="text" value="${escapeHtml(item.name)}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-medium">
@@ -1477,18 +1716,18 @@
         `).join('');
 
         el.querySelectorAll('[data-eg-name]').forEach(inp => inp.addEventListener('change', (e) => {
-          state[listKey][Number(e.target.dataset.egName)].name = e.target.value;
+          list[Number(e.target.dataset.egName)].name = e.target.value;
           onDataChange(false);
         }));
         el.querySelectorAll('[data-eg-amt]').forEach(inp => inp.addEventListener('input', (e) => {
-          state[listKey][Number(e.target.dataset.egAmt)].amount = Number(e.target.value) || 0;
+          list[Number(e.target.dataset.egAmt)].amount = Number(e.target.value) || 0;
           onDataChange(false);
         }));
         el.querySelectorAll('[data-eg-del]').forEach(btn => btn.addEventListener('click', (e) => {
           const i = Number(e.currentTarget.dataset.egDel);
-          const label = state[listKey][i]?.name || '지출';
+          const label = list[i]?.name || '지출';
           requestDelete(label, () => {
-            state[listKey].splice(i, 1);
+            list.splice(i, 1);
             onDataChange(true);
             showToast('지출 항목을 삭제했습니다.');
           });
@@ -1552,14 +1791,11 @@
       // --- 통계 2: 월 수입·지출 구조 통계 ---
       const statCfEl = document.getElementById('statCashflowBreakdown');
       if (statCfEl) {
-        const fixedExp = state.fixedExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-        const variableExp = state.variableExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-        const annualExpM = state.annualExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0) / 12;
         const inc = Math.max(0, calc.monthlyIncome);
         const rows = [
-          { label: '고정비', amt: fixedExp, color: 'bg-rose-500' },
-          { label: '변동비', amt: variableExp, color: 'bg-amber-500' },
-          { label: '비정기(월환산)', amt: annualExpM, color: 'bg-slate-400' },
+          { label: '고정비', amt: calc.fixedExp, color: 'bg-rose-500' },
+          { label: '변동비', amt: calc.variableExp, color: 'bg-amber-500' },
+          { label: '비정기(월환산)', amt: calc.annualExpMonthly, color: 'bg-slate-400' },
           { label: '순저축·투자 여력', amt: Math.max(0, calc.monthlySavings), color: 'bg-emerald-500' },
         ];
         statCfEl.innerHTML = rows.map(r => {
@@ -1578,12 +1814,80 @@
         }).join('');
       }
 
-      // --- 통계 3: 월별 자산 증감 & 카테고리별 증감 ---
+      // --- 통계 3: 연도별 수입·지출·총자산·순자산 비교 통계 ---
+      const snaps = Array.isArray(state.snapshots) ? [...state.snapshots].sort((a, b) => a.ym.localeCompare(b.ym)) : [];
+      const curYearStr = getCurrentYearStr();
+      const yearSet = new Set(getSortedCashflowYears());
+      snaps.forEach(s => {
+        if (s.ym && s.ym.length >= 4) yearSet.add(s.ym.slice(0, 4));
+      });
+      const allYears = Array.from(yearSet).sort((a, b) => Number(a) - Number(b));
+
+      const yearlyRows = allYears.map(y => {
+        const hasCf = Boolean(state.cashflowByYear && state.cashflowByYear[y]);
+        const cfSum = hasCf ? computeCashflowSummary(state.cashflowByYear[y]) : null;
+        const yearSnaps = snaps.filter(s => s.ym && s.ym.startsWith(`${y}-`));
+        const lastSnap = yearSnaps.length > 0 ? yearSnaps[yearSnaps.length - 1] : null;
+        const assetsVal = y === curYearStr ? Math.round(calc.totalAssets) : (lastSnap ? Math.round(lastSnap.assets || 0) : null);
+        const netWorthVal = y === curYearStr ? Math.round(calc.netWorth) : (lastSnap ? Math.round(lastSnap.netWorth || 0) : null);
+        const incVal = cfSum ? Math.round(cfSum.monthlyIncome) : null;
+        const expVal = cfSum ? Math.round(cfSum.monthlyExpense) : null;
+        const savVal = cfSum ? Math.round(cfSum.monthlySavings) : null;
+        const rateVal = (cfSum && cfSum.monthlyIncome > 0) ? (cfSum.monthlySavings / cfSum.monthlyIncome) * 100 : null;
+        return { year: y, incVal, expVal, savVal, rateVal, assetsVal, netWorthVal };
+      });
+
+      const yearlyBody = document.getElementById('statYearlySummaryBody');
+      if (yearlyBody) {
+        if (yearlyRows.length === 0) {
+          yearlyBody.innerHTML = `<tr><td colspan="6" class="text-center py-3 text-[11px] text-slate-400">표시할 연도별 데이터가 없습니다.</td></tr>`;
+        } else {
+          yearlyBody.innerHTML = [...yearlyRows].reverse().map(r => `
+            <tr>
+              <td class="text-left py-1.5 font-bold text-slate-700">${r.year}년</td>
+              <td class="py-1.5 text-slate-700">${r.incVal !== null ? `${r.incVal.toLocaleString()}만` : '-'}</td>
+              <td class="py-1.5 text-rose-600">${r.expVal !== null ? `${r.expVal.toLocaleString()}만` : '-'}</td>
+              <td class="py-1.5 font-semibold ${r.rateVal !== null && r.rateVal >= 30 ? 'text-emerald-600' : 'text-slate-600'}">${r.rateVal !== null ? `${r.rateVal.toFixed(1)}%` : '-'}</td>
+              <td class="py-1.5 font-semibold text-navy">${r.assetsVal !== null ? fmtShortWonFromMan(r.assetsVal) : '-'}</td>
+              <td class="py-1.5 font-bold text-emerald-700">${r.netWorthVal !== null ? fmtShortWonFromMan(r.netWorthVal) : '-'}</td>
+            </tr>
+          `).join('');
+        }
+      }
+
+      const ycCtx = document.getElementById('yearlyCompareChart')?.getContext('2d');
+      if (ycCtx) {
+        if (charts.yearlyCompare) charts.yearlyCompare.destroy();
+        charts.yearlyCompare = new Chart(ycCtx, {
+          type: 'bar',
+          data: {
+            labels: yearlyRows.map(r => `${r.year}년`),
+            datasets: [
+              { label: '월수입', data: yearlyRows.map(r => r.incVal || 0), backgroundColor: '#2563EB', borderRadius: 4 },
+              { label: '월지출', data: yearlyRows.map(r => r.expVal || 0), backgroundColor: '#F43F5E', borderRadius: 4 },
+              { label: '월순저축', data: yearlyRows.map(r => Math.max(0, r.savVal || 0)), backgroundColor: '#10B981', borderRadius: 4 },
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } },
+              tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${Number(c.raw).toLocaleString()}만원` } }
+            },
+            scales: {
+              x: { ticks: { font: { size: 10 } } },
+              y: { ticks: { callback: (v) => v.toLocaleString() + '만', font: { size: 10 } } }
+            }
+          }
+        });
+      }
+
+      // --- 통계 4: 월별 자산 증감 & 카테고리별 증감 ---
       const diffBody = document.getElementById('statMonthlyDiffBody');
       const catDiffBox = document.getElementById('statCategoryDiffBox');
       const catDiffTitle = document.getElementById('statCategoryDiffTitle');
       const catDiffList = document.getElementById('statCategoryDiffList');
-      const snaps = Array.isArray(state.snapshots) ? [...state.snapshots].sort((a, b) => a.ym.localeCompare(b.ym)) : [];
       if (diffBody) {
         if (snaps.length < 2) {
           diffBody.innerHTML = `<tr><td colspan="4" class="text-center py-3 text-[11px] text-slate-400">월별 기록이 2개 이상 쌓이면 전월 대비 증감액을 표시합니다.</td></tr>`;
@@ -1972,15 +2276,13 @@
       renderSummary(calc);
       if (rerenderLists) {
         renderAssets(calc);
-        renderCashflow(calc);
+        renderCashflow();
         renderSavings();
       } else {
         document.getElementById('badgeTotalAssets').textContent = fmtWonFromMan(calc.totalAssets);
         document.getElementById('badgeTotalDebts').textContent = fmtWonFromMan(calc.totalDebts);
         document.getElementById('debtWeightedRate').textContent = `가중평균금리: ${calc.weightedRate.toFixed(2)}%`;
-        document.getElementById('cfTotalIncome').textContent = `${Math.round(calc.monthlyIncome).toLocaleString()}만원`;
-        document.getElementById('cfTotalExpense').textContent = `${Math.round(calc.monthlyExpense).toLocaleString()}만원`;
-        document.getElementById('cfMonthlySavings').textContent = `${Math.round(calc.monthlySavings).toLocaleString()}만원`;
+        updateCashflowBannerOnly();
       }
       renderForecast(calc);
     }
@@ -2000,21 +2302,56 @@
       });
     }
 
+    const TAB_SORTABLE_MAP = {
+      assets: ['assetList', 'debtList'],
+      cashflow: ['incomeList', 'fixedExpenseList', 'variableExpenseList', 'annualExpenseList'],
+      savings: ['savingsList'],
+    };
+
+    function setTabReorderMode(tabKey, enabled) {
+      reorderMode[tabKey] = Boolean(enabled);
+      const sec = document.getElementById(`tab-${tabKey}`);
+      if (sec) sec.classList.toggle('reorder-active', reorderMode[tabKey]);
+
+      const btnMap = {
+        assets: { id: 'btnReorderAssets', idle: '↕ 순서 변경', active: '✓ 순서 완료' },
+        cashflow: { id: 'btnReorderCashflow', idle: '↕ 순서', active: '✓ 완료' },
+        savings: { id: 'btnReorderSavings', idle: '↕ 순서', active: '✓ 완료' },
+      };
+      const cfg = btnMap[tabKey];
+      const btn = cfg ? document.getElementById(cfg.id) : null;
+      if (btn) {
+        btn.textContent = reorderMode[tabKey] ? cfg.active : cfg.idle;
+        if (reorderMode[tabKey]) {
+          btn.className = 'text-[11px] font-bold px-2.5 py-1 rounded-lg bg-navy text-white shadow-sm active:scale-95 transition';
+        } else {
+          btn.className = 'text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 active:scale-95 transition';
+        }
+      }
+
+      (TAB_SORTABLE_MAP[tabKey] || []).forEach(listId => {
+        if (sortableInstances[listId]) {
+          sortableInstances[listId].option('disabled', !reorderMode[tabKey]);
+        }
+      });
+    }
+
     function initSortableLists() {
       if (typeof Sortable === 'undefined') return;
       const configs = [
-        { id: 'assetList', key: 'assets' },
-        { id: 'debtList', key: 'debts' },
-        { id: 'incomeList', key: 'incomes' },
-        { id: 'fixedExpenseList', key: 'fixedExpenses' },
-        { id: 'variableExpenseList', key: 'variableExpenses' },
-        { id: 'annualExpenseList', key: 'annualExpenses' },
-        { id: 'savingsList', key: 'savings' },
+        { id: 'assetList', tab: 'assets', getList: () => state.assets },
+        { id: 'debtList', tab: 'assets', getList: () => state.debts },
+        { id: 'incomeList', tab: 'cashflow', getList: () => getCashflowData(selectedCashflowYear).incomes },
+        { id: 'fixedExpenseList', tab: 'cashflow', getList: () => getCashflowData(selectedCashflowYear).fixedExpenses },
+        { id: 'variableExpenseList', tab: 'cashflow', getList: () => getCashflowData(selectedCashflowYear).variableExpenses },
+        { id: 'annualExpenseList', tab: 'cashflow', getList: () => getCashflowData(selectedCashflowYear).annualExpenses },
+        { id: 'savingsList', tab: 'savings', getList: () => state.savings },
       ];
-      configs.forEach(({ id, key }) => {
+      configs.forEach(({ id, tab, getList }) => {
         const container = document.getElementById(id);
         if (!container) return;
-        new Sortable(container, {
+        sortableInstances[id] = new Sortable(container, {
+          disabled: !reorderMode[tab],
           draggable: '.sortable-item',
           handle: '.drag-handle',
           animation: 150,
@@ -2024,7 +2361,7 @@
             const oldIdx = evt.oldDraggableIndex ?? evt.oldIndex;
             const newIdx = evt.newDraggableIndex ?? evt.newIndex;
             if (oldIdx === newIdx || oldIdx == null || newIdx == null) return;
-            const list = state[key];
+            const list = getList();
             if (!Array.isArray(list) || oldIdx >= list.length || newIdx >= list.length) return;
             const [moved] = list.splice(oldIdx, 1);
             list.splice(newIdx, 0, moved);
@@ -2049,8 +2386,90 @@
           btn.classList.remove('text-slate-400');
           // 탭 전환 시 예적금 연동 등 최신 데이터 반영
           if (target === 'assets') renderAssets(calculateAll());
+          if (target === 'cashflow') renderCashflow();
           if (target === 'savings') renderSavings();
+          if (target === 'forecast') renderForecast(calculateAll());
           window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      // 탭별 순서 변경 토글 버튼
+      document.getElementById('btnReorderAssets')?.addEventListener('click', () => {
+        setTabReorderMode('assets', !reorderMode.assets);
+        showToast(reorderMode.assets ? '왼쪽 손잡이를 끌어 순서를 변경하세요.' : '순서 변경을 완료했습니다.');
+      });
+      document.getElementById('btnReorderCashflow')?.addEventListener('click', () => {
+        setTabReorderMode('cashflow', !reorderMode.cashflow);
+        showToast(reorderMode.cashflow ? '왼쪽 손잡이를 끌어 순서를 변경하세요.' : '순서 변경을 완료했습니다.');
+      });
+      document.getElementById('btnReorderSavings')?.addEventListener('click', () => {
+        setTabReorderMode('savings', !reorderMode.savings);
+        showToast(reorderMode.savings ? '왼쪽 손잡이를 끌어 순서를 변경하세요.' : '순서 변경을 완료했습니다.');
+      });
+
+      // Cashflow year controls
+      document.getElementById('selectCfYear').addEventListener('change', (e) => {
+        selectedCashflowYear = e.target.value;
+        renderCashflow();
+      });
+      document.getElementById('btnPrevCfYear').addEventListener('click', () => {
+        const years = getSortedCashflowYears();
+        const idx = years.indexOf(selectedCashflowYear);
+        if (idx > 0) {
+          selectedCashflowYear = years[idx - 1];
+          renderCashflow();
+        }
+      });
+      document.getElementById('btnNextCfYear').addEventListener('click', () => {
+        const years = getSortedCashflowYears();
+        const idx = years.indexOf(selectedCashflowYear);
+        if (idx >= 0 && idx < years.length - 1) {
+          selectedCashflowYear = years[idx + 1];
+          renderCashflow();
+        }
+      });
+      document.getElementById('btnToggleAddCfYear').addEventListener('click', () => {
+        const form = document.getElementById('addCfYearForm');
+        form.classList.toggle('hidden');
+        if (!form.classList.contains('hidden')) {
+          const years = getSortedCashflowYears();
+          const maxY = Number(years[years.length - 1]) || Number(getCurrentYearStr());
+          document.getElementById('inputNewCfYear').value = String(maxY + 1);
+        }
+      });
+      document.getElementById('btnSubmitAddCfYear').addEventListener('click', () => {
+        const rawYear = String(document.getElementById('inputNewCfYear').value || '').trim();
+        const yearNum = Number(rawYear);
+        if (!rawYear || !Number.isInteger(yearNum) || yearNum < 2000 || yearNum > 2100) {
+          return showToast('올바른 연도(2000~2100)를 입력하세요.');
+        }
+        const yearKey = String(yearNum);
+        if (state.cashflowByYear[yearKey]) {
+          selectedCashflowYear = yearKey;
+          document.getElementById('addCfYearForm').classList.add('hidden');
+          renderCashflow();
+          return showToast(`${yearKey}년은 이미 등록되어 있어 해당 연도로 이동했습니다.`);
+        }
+        const copyFrom = document.getElementById('selectCopyFromYear').value;
+        if (copyFrom && copyFrom !== '__empty__' && state.cashflowByYear[copyFrom]) {
+          state.cashflowByYear[yearKey] = cloneCashflowBucket(state.cashflowByYear[copyFrom]);
+        } else {
+          state.cashflowByYear[yearKey] = { incomes: [], fixedExpenses: [], variableExpenses: [], annualExpenses: [] };
+        }
+        selectedCashflowYear = yearKey;
+        document.getElementById('addCfYearForm').classList.add('hidden');
+        onDataChange(true);
+        showToast(`${yearKey}년 수입·지출을 생성했습니다.`);
+      });
+      document.getElementById('btnDeleteCfYear').addEventListener('click', () => {
+        const years = getSortedCashflowYears();
+        if (years.length <= 1) return showToast('최소 1개의 연도는 유지해야 합니다.');
+        const targetYear = selectedCashflowYear;
+        requestDelete(`${targetYear}년 수입·지출 전체`, () => {
+          delete state.cashflowByYear[targetYear];
+          selectedCashflowYear = getBaseCashflowYear();
+          onDataChange(true);
+          showToast(`${targetYear}년 데이터를 삭제했습니다.`);
         });
       });
 
@@ -2101,7 +2520,8 @@
         onDataChange(true);
         showToast('자산 항목을 추가했습니다.');
       });
-      // 1번: 월별 스냅샷 기록 버튼
+
+      // 월별 스냅샷 기록 버튼
       document.getElementById('btnRecordSnapshotSummary').addEventListener('click', () => recordMonthlySnapshot(false));
       document.getElementById('btnRecordSnapshotAssets').addEventListener('click', () => recordMonthlySnapshot(false));
 
@@ -2130,12 +2550,13 @@
         const freq = document.getElementById('newIncomeFreq').value;
         const name = document.getElementById('newIncomeName').value.trim() || '새 수입';
         const amount = Number(document.getElementById('newIncomeAmount').value) || 0;
-        state.incomes.push({ id: 'i' + Date.now(), name, amount, freq });
+        const cf = getCashflowData(selectedCashflowYear);
+        cf.incomes.push({ id: 'i' + Date.now(), name, amount, freq });
         document.getElementById('newIncomeName').value = '';
         document.getElementById('newIncomeAmount').value = '';
         document.getElementById('addIncomeForm').classList.add('hidden');
         onDataChange(true);
-        showToast('수입 항목을 추가했습니다.');
+        showToast(`${selectedCashflowYear}년 수입 항목을 추가했습니다.`);
       });
 
       // Expense add
@@ -2147,12 +2568,13 @@
         const name = document.getElementById('newExpenseName').value.trim() || '새 지출';
         const amount = Number(document.getElementById('newExpenseAmount').value) || 0;
         const key = group === 'fixed' ? 'fixedExpenses' : (group === 'variable' ? 'variableExpenses' : 'annualExpenses');
-        state[key].push({ id: 'e' + Date.now(), name, amount });
+        const cf = getCashflowData(selectedCashflowYear);
+        cf[key].push({ id: 'e' + Date.now(), name, amount });
         document.getElementById('newExpenseName').value = '';
         document.getElementById('newExpenseAmount').value = '';
         document.getElementById('addExpenseForm').classList.add('hidden');
         onDataChange(true);
-        showToast('지출 항목을 추가했습니다.');
+        showToast(`${selectedCashflowYear}년 지출 항목을 추가했습니다.`);
       });
 
       // Saving add
