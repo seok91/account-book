@@ -77,17 +77,7 @@
           </div>
         </div>
         <div class="flex items-center gap-1 shrink-0">
-          <button id="btnManualSave" type="button" class="text-[11px] bg-emerald-500 hover:bg-emerald-600 active:scale-95 transition px-2.5 py-1.5 rounded-lg font-bold text-white shadow-sm">
-            저장
-          </button>
-          <button id="btnBackupJson" type="button" class="text-[11px] bg-white/10 hover:bg-white/20 active:scale-95 transition px-2 py-1.5 rounded-lg font-medium border border-white/20">
-            백업
-          </button>
-          <button id="btnRestoreJson" type="button" class="text-[11px] bg-white/10 hover:bg-white/20 active:scale-95 transition px-2 py-1.5 rounded-lg font-medium border border-white/20">
-            복원
-          </button>
-          <input id="inputRestoreFile" type="file" accept="application/json,.json" class="hidden">
-          <button id="btnResetModal" type="button" class="text-[11px] bg-rose-500/30 hover:bg-rose-500/50 active:scale-95 transition px-2 py-1.5 rounded-lg font-medium border border-white/20">
+          <button id="btnResetModal" type="button" class="text-[11px] bg-rose-500/30 hover:bg-rose-500/50 active:scale-95 transition px-2.5 py-1.5 rounded-lg font-medium border border-white/20">
             초기화
           </button>
         </div>
@@ -218,14 +208,6 @@
           <h2 class="text-sm font-bold text-navy mb-2">자산 구성 비중</h2>
           <div class="h-56 relative">
             <canvas id="assetDonutChart"></canvas>
-          </div>
-        </div>
-
-        <!-- 10년 순자산 성장 요약 차트 -->
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-          <h2 class="text-sm font-bold text-navy mb-2">10년 순자산 성장 예측</h2>
-          <div class="h-52 relative">
-            <canvas id="summaryLineChart"></canvas>
           </div>
         </div>
       </section>
@@ -929,37 +911,6 @@
           }
         }
       });
-
-      // Summary Line Chart
-      const slCtx = document.getElementById('summaryLineChart').getContext('2d');
-      if (charts.summaryLine) charts.summaryLine.destroy();
-      charts.summaryLine = new Chart(slCtx, {
-        type: 'line',
-        data: {
-          labels: calc.forecastRows.map(r => r.year),
-          datasets: [{
-            label: '예상 순자산',
-            data: calc.forecastRows.map(r => Math.round(r.netWorth / 100) / 100),
-            borderColor: '#1E3A5F',
-            backgroundColor: 'rgba(30, 58, 95, 0.08)',
-            fill: true,
-            tension: 0.3,
-            pointRadius: 2.5
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: { callbacks: { label: (c) => ` 순자산: ${c.raw.toFixed(2)}억원` } }
-          },
-          scales: {
-            y: { ticks: { callback: (v) => v + '억', font: { size: 10 } } },
-            x: { ticks: { font: { size: 10 } } }
-          }
-        }
-      });
     }
 
     function renderAssets(calc) {
@@ -1338,66 +1289,6 @@
       bindForecastPair('rangeExpenseGrowth', 'numExpenseGrowth', 'expenseGrowth');
       bindForecastPair('rangeInvestReturn', 'numInvestReturn', 'investReturn');
       bindForecastPair('rangeAnnualDebtRepay', 'numAnnualDebtRepay', 'annualDebtRepay');
-      // Manual Save button
-      document.getElementById('btnManualSave').addEventListener('click', () => {
-        saveState();
-        showToast('현재 내용을 저장했습니다.');
-      });
-
-      // Backup JSON
-      document.getElementById('btnManualSave').addEventListener('click', async () => {
-        saveState();
-        if (typeof cloudSaveHandler === 'function') {
-          await cloudSaveHandler(state);
-          showToast('현재 데이터를 클라우드 및 로컬에 저장했습니다.');
-        } else {
-          showToast('현재 데이터를 로컬에 저장했습니다.');
-        }
-      });
-
-      document.getElementById('btnBackupJson').addEventListener('click', () => {
-        try {
-          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `가계자산_백업_${new Date().toISOString().slice(0, 10)}.json`;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          URL.revokeObjectURL(url);
-          showToast('백업 파일(JSON)을 저장했습니다.');
-        } catch (err) {
-          showToast('백업 중 오류가 발생했습니다.');
-        }
-      });
-
-      // Restore JSON
-      const restoreInput = document.getElementById('inputRestoreFile');
-      document.getElementById('btnRestoreJson').addEventListener('click', () => restoreInput.click());
-      restoreInput.addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          try {
-            const parsed = JSON.parse(ev.target.result);
-            if (parsed && Array.isArray(parsed.assets) && Array.isArray(parsed.incomes)) {
-              state = parsed;
-              if (!Array.isArray(state.goals)) state.goals = [];
-              saveState();
-              onDataChange(true);
-              showToast('백업 데이터를 복원했습니다.');
-            } else {
-              showToast('올바른 백업 파일이 아닙니다.');
-            }
-          } catch (err) {
-            showToast('파일을 읽을 수 없습니다.');
-          }
-          restoreInput.value = '';
-        };
-        reader.readAsText(file);
-      });
 
       // Goal add
       document.getElementById('btnToggleAddGoal').addEventListener('click', () => {
