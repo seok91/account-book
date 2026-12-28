@@ -66,7 +66,10 @@
     <header class="bg-navy text-white px-4 pt-4 pb-3 sticky top-0 z-30 shadow-md">
       <div class="flex items-center justify-between gap-2 pb-2">
         <div class="min-w-0">
-          <h1 class="text-base font-extrabold tracking-tight truncate">모바일 가계 자산관리</h1>
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-base font-extrabold tracking-tight truncate">모바일 가계 자산관리</h1>
+            <button id="btnVersionInfo" type="button" class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-white/15 hover:bg-white/25 active:scale-95 transition text-slate-100" title="버전 기록 보기">v1.0</button>
+          </div>
           <p class="text-[10px] text-slate-300">요약 · 자산/부채 · 수입/지출 · 통계 · 예적금</p>
         </div>
         <span id="syncStatusBadge" class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-700/80 text-slate-200 shrink-0">로컬 저장 모드</span>
@@ -602,12 +605,43 @@
       </div>
     </div>
 
+    <!-- Version History Modal -->
+    <div id="versionModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-xl space-y-3 max-h-[80vh] flex flex-col">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-navy">버전 기록</h3>
+            <p id="versionModalCurrent" class="text-[11px] text-slate-400">현재 버전 v1.0</p>
+          </div>
+          <button id="btnCloseVersionX" type="button" class="text-slate-400 hover:text-slate-600 p-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div id="versionHistoryList" class="space-y-2.5 overflow-y-auto pr-1 text-xs"></div>
+        <button id="btnCloseVersion" type="button" class="w-full py-2 rounded-xl bg-navy text-white text-xs font-semibold active:scale-95 transition">닫기</button>
+      </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50 whitespace-nowrap"></div>
   </div>
 
   <script>
     const STORAGE_KEY = 'household_asset_mobile_v2';
+    const APP_VERSION = 'v1.0';
+    const VERSION_HISTORY = [
+      {
+        version: 'v1.0',
+        date: '2026-12-28',
+        changes: [
+          '모바일 가계 자산관리 최초 출시 (요약 · 자산/부채 · 수입/지출 · 통계 · 예적금)',
+          '예적금 탭: 적금(정액적립식)·예금(거치식) 선택 및 시작 연월 기준 누적 금액 자동 연동',
+          '통계 탭: 자산 카테고리별·수입/지출 구조·월별 자산 증감 통계 및 10년 예측',
+          '월이 바뀌면 이번 달 자산 스냅샷 자동 기록 및 전월 대비 증감·저축/수익 분리 표시',
+          'Firebase 실시간 공동 편집, 0.5초 디바운스 저장 및 삭제 확인 팝업 지원',
+        ],
+      },
+    ];
 
     const DEFAULT_STATE = {
       assets: [
@@ -2030,6 +2064,36 @@
         if (typeof pendingDeleteAction === 'function') pendingDeleteAction();
         pendingDeleteAction = null;
         deleteModal.classList.add('hidden');
+      });
+
+      // Version History Modal
+      const btnVersionInfo = document.getElementById('btnVersionInfo');
+      const versionModal = document.getElementById('versionModal');
+      const versionModalCurrent = document.getElementById('versionModalCurrent');
+      const versionHistoryList = document.getElementById('versionHistoryList');
+      if (btnVersionInfo) btnVersionInfo.textContent = APP_VERSION;
+      if (versionModalCurrent) versionModalCurrent.textContent = `현재 버전 ${APP_VERSION}`;
+      if (versionHistoryList) {
+        versionHistoryList.innerHTML = VERSION_HISTORY.map(item => `
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-navy">${escapeHtml(item.version)}</span>
+              <span class="text-[10px] text-slate-400">${escapeHtml(item.date)}</span>
+            </div>
+            <ul class="list-disc list-inside space-y-0.5 text-[11px] text-slate-600">
+              ${item.changes.map(c => `<li>${escapeHtml(c)}</li>`).join('')}
+            </ul>
+          </div>
+        `).join('');
+      }
+      const closeVersionModal = () => versionModal && versionModal.classList.add('hidden');
+      if (btnVersionInfo && versionModal) {
+        btnVersionInfo.addEventListener('click', () => versionModal.classList.remove('hidden'));
+      }
+      document.getElementById('btnCloseVersion')?.addEventListener('click', closeVersionModal);
+      document.getElementById('btnCloseVersionX')?.addEventListener('click', closeVersionModal);
+      versionModal?.addEventListener('click', (e) => {
+        if (e.target === versionModal) closeVersionModal();
       });
 
       // Initial render
