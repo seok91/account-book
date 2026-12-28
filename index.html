@@ -1518,25 +1518,32 @@
           // 보안 규칙과 일치하는 경로: users/{user.uid}/household/state
           const stateDocRef = doc(db, 'users', user.uid, 'household', 'state');
 
-          window.setCloudSaveHandler(async (currentState) => {
+          let saveDebounceTimer = null;
+          window.setCloudSaveHandler((currentState) => {
             if (!auth.currentUser) return;
-            try {
-              window.setSyncStatus('저장 중...', 'saving');
-              await setDoc(stateDocRef, {
-                payload: JSON.stringify(currentState),
-                updatedAt: Date.now()
-              });
-              window.setSyncStatus('클라우드 저장됨', 'cloud');
-            } catch (err) {
-              console.error('Firestore 저장 오류:', err);
-              window.setSyncStatus('로컬 저장 모드', 'local');
-            }
+            window.setSyncStatus('입력 중...', 'saving');
+            clearTimeout(saveDebounceTimer);
+            saveDebounceTimer = setTimeout(async () => {
+              try {
+                window.setSyncStatus('저장 중...', 'saving');
+                await setDoc(stateDocRef, {
+                  payload: JSON.stringify(currentState),
+                  updatedAt: Date.now()
+                });
+                window.setSyncStatus('클라우드 저장됨', 'cloud');
+              } catch (err) {
+                console.error('Firestore 저장 오류:', err);
+                window.setSyncStatus('로컬 저장 모드', 'local');
+              }
+            }, 500);
           });
 
           let initializedFromCloud = false;
           unsubscribeSnapshot = onSnapshot(
             stateDocRef,
             (snap) => {
+              // 내가 방금 입력해서 아직 로컬 대기 중인(pending) 스냅샷은 무시 -> 커서 끊김 방지
+              if (snap.metadata.hasPendingWrites) return;
               if (snap.exists() && snap.data().payload) {
                 try {
                   const remote = JSON.parse(snap.data().payload);
