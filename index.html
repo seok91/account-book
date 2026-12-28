@@ -38,12 +38,10 @@
       border: 1px solid #CBD5E1;
       border-radius: 0.75rem;
       outline: none;
-      transition: border-color 0.15s, box-shadow 0.15s;
     }
     .input-field:focus {
       border-color: #1E3A5F;
       box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.15);
-      background-color: #FFFFFF;
     }
     .input-cream {
       background-color: #FFFBEB;
@@ -52,30 +50,26 @@
       outline: none;
     }
     .input-cream:focus {
-      border-color: #1E3A5F;
-      box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.15);
+      border-color: #D97706;
     }
-    /* Hide scrollbar for clean mobile look */
-    ::-webkit-scrollbar { width: 4px; height: 4px; }
-    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
-    .tab-content { display: none; }
-    .tab-content.active { display: block; }
+    .tab-content {
+      display: none;
+    }
+    .tab-content.active {
+      display: block;
+    }
   </style>
 </head>
 <body class="text-slate-800 antialiased">
-  <!-- Mobile App Container (max-w-[480px] centered) -->
-  <div class="max-w-[480px] mx-auto min-h-screen bg-slate-100 shadow-2xl flex flex-col relative pb-20">
-
-    <!-- Header -->
-    <header class="bg-navy text-white px-4 pt-3.5 pb-3 sticky top-0 z-30 shadow-md space-y-2">
-      <div class="flex items-center justify-between gap-2">
+  <div class="max-w-[480px] mx-auto min-h-screen flex flex-col bg-[#F1F5F9] pb-20 shadow-xl">
+    <!-- Top Header -->
+    <header class="bg-navy text-white px-4 pt-4 pb-3 sticky top-0 z-30 shadow-md">
+      <div class="flex items-center justify-between gap-2 pb-2">
         <div class="min-w-0">
-          <h1 class="text-base font-bold tracking-tight truncate">가계 자산관리</h1>
-          <div class="flex items-center gap-1.5 mt-0.5">
-            <span id="syncStatusBadge" class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-700/80 text-slate-200">로컬 저장 모드</span>
-            <span id="syncStatusText" class="text-[10px] text-slate-300 truncate">단위: 만원</span>
-          </div>
+          <h1 class="text-base font-extrabold tracking-tight truncate">모바일 가계 자산관리</h1>
+          <p class="text-[10px] text-slate-300">요약 · 자산/부채 · 수입/지출 · 통계 · 예적금</p>
         </div>
+        <span id="syncStatusBadge" class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-700/80 text-slate-200 shrink-0">로컬 저장 모드</span>
       </div>
 
       <!-- Google Auth Bar -->
@@ -521,22 +515,28 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 5: 적금 계산기 ==================== -->
+      <!-- ==================== TAB 5: 예적금 계산기 ==================== -->
       <section id="tab-savings" class="tab-content space-y-3.5">
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
           <div class="flex items-center justify-between mb-2">
             <div>
-              <h2 class="text-sm font-bold text-navy">적금 만기 계산기</h2>
-              <p class="text-[10px] text-slate-400">정액적립식 단리 · 매월 초 납입 기준</p>
+              <h2 class="text-sm font-bold text-navy">예적금 만기 계산기</h2>
+              <p class="text-[10px] text-slate-400">적금(정액적립식) · 예금(거치식) 단리 기준</p>
             </div>
             <span id="savTotalMaturity" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">0원</span>
           </div>
           <div id="savingsList" class="space-y-3"></div>
           <button id="btnToggleAddSaving" type="button" class="mt-3 w-full py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-xs font-semibold text-navy transition">
-            + 적금 상품 추가
+            + 예적금 상품 추가
           </button>
           <div id="addSavingForm" class="hidden mt-2.5 pt-2.5 border-t border-slate-100 space-y-2">
-            <input id="newSavName" type="text" placeholder="적금명 (예: 주택청약 적금)" class="input-field w-full px-2.5 py-1.5 text-xs font-semibold">
+            <div class="grid grid-cols-3 gap-2">
+              <select id="newSavType" class="input-cream px-2 py-1.5 text-xs font-semibold">
+                <option value="installment">적금</option>
+                <option value="deposit">예금</option>
+              </select>
+              <input id="newSavName" type="text" placeholder="상품명 (예: 주택청약 적금)" class="input-field col-span-2 px-2.5 py-1.5 text-xs font-semibold">
+            </div>
             <div class="grid grid-cols-2 gap-2">
               <input id="newSavMonthly" type="number" placeholder="월 저축액 (만원)" class="input-field px-2.5 py-1.5 text-right text-xs font-bold">
               <input id="newSavRate" type="number" step="0.1" placeholder="연 금리 (%)" class="input-cream px-2.5 py-1.5 text-right text-xs font-bold">
@@ -550,7 +550,7 @@
                 <option value="exempt">비과세(0%)</option>
               </select>
             </div>
-            <button id="btnSubmitAddSaving" type="button" class="w-full py-2 rounded-xl bg-navy text-white text-xs font-semibold">적금 추가</button>
+            <button id="btnSubmitAddSaving" type="button" class="w-full py-2 rounded-xl bg-navy text-white text-xs font-semibold">예적금 추가</button>
           </div>
         </div>
 
@@ -585,7 +585,7 @@
         </button>
         <button data-tab="savings" type="button" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          <span class="text-[10px] font-semibold mt-0.5">적금</span>
+          <span class="text-[10px] font-semibold mt-0.5">예적금</span>
         </button>
       </div>
     </nav>
@@ -818,7 +818,7 @@
       }
     }
 
-    // 적금 탭의 각 상품을 자산 현황에 자동 연동하기 위한 계산 헬퍼 (시작월 기준 누적 금액 반영)
+    // 예적금 탭의 각 상품을 자산 현황에 자동 연동하기 위한 계산 헬퍼 (시작월 기준 누적 금액 반영)
     function getSavingsAssetItems() {
       const taxRateMap = { normal: 0.154, prefer: 0.095, exempt: 0 };
       const now = new Date();
@@ -826,14 +826,17 @@
       const curM = now.getMonth() + 1;
       if (!Array.isArray(state.savings)) return [];
       return state.savings.map(s => {
+        const type = s.type === 'deposit' ? 'deposit' : 'installment';
         const m = Number(s.monthly) || 0;
         const r = (Number(s.rate) || 0) / 100;
         const n = Math.max(0, Number(s.months) || 0);
         const taxRate = taxRateMap[s.taxType] ?? 0.154;
 
         // 만기 기준 계산
-        const principal = m * n;
-        const preInterest = m * r * n * (n + 1) / 24;
+        const principal = type === 'deposit' ? m : (m * n);
+        const preInterest = type === 'deposit'
+          ? (m * r * n / 12)
+          : (m * r * n * (n + 1) / 24);
         const afterInterest = preInterest * (1 - taxRate);
         const maturity = Math.round(principal + afterInterest);
 
@@ -842,17 +845,20 @@
         if (s.startYM && typeof s.startYM === 'string' && s.startYM.includes('-')) {
           const [sy, sm] = s.startYM.split('-').map(Number);
           if (sy && sm) {
-            const diff = (curY - sy) * 12 + (curM - sm) + 1; // 시작월 포함 1회차 납입
+            const diff = (curY - sy) * 12 + (curM - sm) + 1;
             elapsed = Math.max(0, Math.min(n, diff));
           }
         }
-        const accPrincipal = m * elapsed;
-        const accPreInterest = m * r * elapsed * (elapsed + 1) / 24;
+        const accPrincipal = type === 'deposit' ? m : (m * elapsed);
+        const accPreInterest = type === 'deposit'
+          ? (m * r * elapsed / 12)
+          : (m * r * elapsed * (elapsed + 1) / 24);
         const accAfterInterest = accPreInterest * (1 - taxRate);
         const accumulated = Math.round(accPrincipal + accAfterInterest);
 
         return {
-          name: s.name || '적금',
+          type,
+          name: s.name || (type === 'deposit' ? '예금' : '적금'),
           monthly: m,
           months: n,
           startYM: s.startYM || '',
@@ -909,11 +915,14 @@
 
       if (Array.isArray(state.savings)) {
         state.savings.forEach(s => {
+          const type = s.type === 'deposit' ? 'deposit' : 'installment';
           const m = Number(s.monthly) || 0;
           const r = (Number(s.rate) || 0) / 100;
           const n = Math.max(0, Number(s.months) || 0);
           if (m <= 0 || n <= 0) return;
-          const preInterest = m * r * n * (n + 1) / 24;
+          const preInterest = type === 'deposit'
+            ? (m * r * n / 12)
+            : (m * r * n * (n + 1) / 24);
           const tax = preInterest * (taxRateMap[s.taxType] ?? 0.154);
           const afterInterest = preInterest - tax;
           totalSavingsAfterInterest += afterInterest;
@@ -1252,21 +1261,22 @@
           showToast('자산 항목을 삭제했습니다.');
         });
       }));
-
-      // 적금 탭 자동 연동 항목 렌더링 (시작월 기준 누적 금액 표시, 수정/삭제는 적금 탭에서 수행)
+      // 예적금 탭 자동 연동 항목 렌더링 (시작월 기준 누적 금액 표시, 수정/삭제는 예적금 탭에서 수행)
       if (Array.isArray(calc.savingsItems) && calc.savingsItems.length > 0) {
         const linkedHtml = calc.savingsItems.map(item => {
+          const isDeposit = item.type === 'deposit';
+          const badgeText = isDeposit ? '예금연동' : '적금연동';
           return `
             <div class="bg-emerald-50/60 p-2.5 rounded-xl border border-emerald-200/70 space-y-1">
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-600 text-white">적금연동</span>
+                  <span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-600 text-white">${badgeText}</span>
                   <span class="text-xs font-bold text-slate-800 truncate">${item.name}</span>
                 </div>
                 <span class="text-xs font-bold text-emerald-700 shrink-0">${fmtWonFromMan(item.accumulated)}</span>
               </div>
               <div class="flex items-center justify-between text-[10px] text-slate-500">
-                <span>${item.startYM ? `${item.startYM} 시작 · ` : ''}${item.elapsed}/${item.months}회차 누적</span>
+                <span>${item.startYM ? `${item.startYM} 시작 · ` : ''}${item.elapsed}/${item.months}개월 경과</span>
                 <span>만기 ${fmtWonFromMan(item.maturity)}</span>
               </div>
             </div>
@@ -1589,12 +1599,16 @@
       const curM = now.getMonth() + 1;
 
       el.innerHTML = state.savings.map((s, idx) => {
+        const type = s.type === 'deposit' ? 'deposit' : 'installment';
+        const isDeposit = type === 'deposit';
         const m = Number(s.monthly) || 0;
         const r = (Number(s.rate) || 0) / 100;
         const n = Number(s.months) || 0;
         const taxRate = taxRateMap[s.taxType] ?? 0.154;
-        const principal = m * n;
-        const preInterest = m * r * n * (n + 1) / 24;
+        const principal = isDeposit ? m : (m * n);
+        const preInterest = isDeposit
+          ? (m * r * n / 12)
+          : (m * r * n * (n + 1) / 24);
         const tax = preInterest * taxRate;
         const afterInterest = preInterest - tax;
         const maturity = principal + afterInterest;
@@ -1608,8 +1622,10 @@
             elapsed = Math.max(0, Math.min(n, (curY - sy) * 12 + (curM - sm) + 1));
           }
         }
-        const accPrincipal = m * elapsed;
-        const accAfterInterest = (m * r * elapsed * (elapsed + 1) / 24) * (1 - taxRate);
+        const accPrincipal = isDeposit ? m : (m * elapsed);
+        const accAfterInterest = (isDeposit
+          ? (m * r * elapsed / 12)
+          : (m * r * elapsed * (elapsed + 1) / 24)) * (1 - taxRate);
         const accumulated = Math.round(accPrincipal + accAfterInterest);
 
         sLabels.push(s.name);
@@ -1618,7 +1634,11 @@
 
         return `
           <div class="bg-slate-50 rounded-xl p-3 border border-slate-100 space-y-2">
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center justify-between gap-1.5">
+              <select data-s-type="${idx}" class="input-cream px-1.5 py-1 text-[10px] font-bold text-navy">
+                <option value="installment" ${!isDeposit ? 'selected' : ''}>적금</option>
+                <option value="deposit" ${isDeposit ? 'selected' : ''}>예금</option>
+              </select>
               <input data-s-name="${idx}" type="text" value="${s.name}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-bold text-navy">
               <button data-s-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-1">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -1636,7 +1656,7 @@
             </div>
             <div class="grid grid-cols-3 gap-1.5">
               <div>
-                <p class="text-[10px] text-slate-400">월 납입(만)</p>
+                <p class="text-[10px] text-slate-400">${isDeposit ? '예치금(만)' : '월 납입(만)'}</p>
                 <input data-s-monthly="${idx}" type="number" value="${s.monthly}" class="input-field w-full px-2 py-1 text-right text-xs font-bold">
               </div>
               <div>
@@ -1663,6 +1683,10 @@
 
       document.getElementById('savTotalMaturity').textContent = fmtWonFromMan(totalMaturity);
 
+      el.querySelectorAll('[data-s-type]').forEach(inp => inp.addEventListener('change', (e) => {
+        state.savings[Number(e.target.dataset.sType)].type = e.target.value;
+        onDataChange(true);
+      }));
       el.querySelectorAll('[data-s-name]').forEach(inp => inp.addEventListener('change', (e) => {
         state.savings[Number(e.target.dataset.sName)].name = e.target.value;
         onDataChange(false);
@@ -1689,11 +1713,11 @@
       }));
       el.querySelectorAll('[data-s-del]').forEach(btn => btn.addEventListener('click', (e) => {
         const i = Number(e.currentTarget.dataset.sDel);
-        const label = state.savings[i]?.name || '적금';
+        const label = state.savings[i]?.name || '예적금';
         requestDelete(label, () => {
           state.savings.splice(i, 1);
           onDataChange(true);
-          showToast('적금 상품을 삭제했습니다.');
+          showToast('예적금 상품을 삭제했습니다.');
         });
       }));
 
@@ -1876,14 +1900,22 @@
       document.getElementById('btnToggleAddSaving').addEventListener('click', () => {
         document.getElementById('addSavingForm').classList.toggle('hidden');
       });
+      const newSavTypeEl = document.getElementById('newSavType');
+      const newSavMonthlyEl = document.getElementById('newSavMonthly');
+      if (newSavTypeEl && newSavMonthlyEl) {
+        newSavTypeEl.addEventListener('change', (e) => {
+          newSavMonthlyEl.placeholder = e.target.value === 'deposit' ? '예치금 (만원)' : '월 저축액 (만원)';
+        });
+      }
       document.getElementById('btnSubmitAddSaving').addEventListener('click', () => {
-        const name = document.getElementById('newSavName').value.trim() || '새 적금';
+        const type = document.getElementById('newSavType').value;
+        const name = document.getElementById('newSavName').value.trim() || (type === 'deposit' ? '새 예금' : '새 적금');
         const monthly = Number(document.getElementById('newSavMonthly').value) || 0;
         const rate = Number(document.getElementById('newSavRate').value) || 0;
         const months = Number(document.getElementById('newSavMonths').value) || 12;
         const startYM = document.getElementById('newSavStartYM').value || getCurrentYM();
         const taxType = document.getElementById('newSavTax').value;
-        state.savings.push({ id: 's' + Date.now(), name, monthly, rate, months, startYM, taxType });
+        state.savings.push({ id: 's' + Date.now(), type, name, monthly, rate, months, startYM, taxType });
         document.getElementById('newSavName').value = '';
         document.getElementById('newSavMonthly').value = '';
         document.getElementById('newSavRate').value = '';
@@ -1891,7 +1923,7 @@
         document.getElementById('newSavStartYM').value = '';
         document.getElementById('addSavingForm').classList.add('hidden');
         onDataChange(true);
-        showToast('적금 상품을 추가했습니다.');
+        showToast('예적금 상품을 추가했습니다.');
       });
 
       // Delete Confirm Modal
