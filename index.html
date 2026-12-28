@@ -76,11 +76,6 @@
             <span id="syncStatusText" class="text-[10px] text-slate-300 truncate">단위: 만원</span>
           </div>
         </div>
-        <div class="flex items-center gap-1 shrink-0">
-          <button id="btnResetModal" type="button" class="text-[11px] bg-rose-500/30 hover:bg-rose-500/50 active:scale-95 transition px-2.5 py-1.5 rounded-lg font-medium border border-white/20">
-            초기화
-          </button>
-        </div>
       </div>
 
       <!-- Google Auth Bar -->
@@ -595,14 +590,14 @@
       </div>
     </nav>
 
-    <!-- Reset Confirm Modal (No alert/confirm) -->
-    <div id="resetModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <!-- Delete Confirm Modal (No alert/confirm) -->
+    <div id="deleteModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
       <div class="bg-white rounded-2xl p-5 max-w-xs w-full shadow-xl space-y-3">
-        <h3 class="text-sm font-bold text-slate-900">데이터를 초기화할까요?</h3>
-        <p class="text-xs text-slate-500">입력하신 모든 자산·부채·수입·지출·목표가 예시 데이터로 되돌아갑니다.</p>
+        <h3 class="text-sm font-bold text-slate-900">항목을 삭제할까요?</h3>
+        <p id="deleteModalDesc" class="text-xs text-slate-500">선택한 항목이 삭제됩니다.</p>
         <div class="grid grid-cols-2 gap-2 pt-1">
-          <button id="btnCancelReset" type="button" class="py-2 rounded-xl bg-slate-100 text-xs font-semibold text-slate-700">취소</button>
-          <button id="btnConfirmReset" type="button" class="py-2 rounded-xl bg-rose-600 text-xs font-semibold text-white">초기화</button>
+          <button id="btnCancelDelete" type="button" class="py-2 rounded-xl bg-slate-100 text-xs font-semibold text-slate-700">취소</button>
+          <button id="btnConfirmDelete" type="button" class="py-2 rounded-xl bg-rose-600 text-xs font-semibold text-white">삭제</button>
         </div>
       </div>
     </div>
@@ -687,6 +682,16 @@
     let cloudSaveHandler = null;
     let isRemoteUpdating = false;
     let cloudSaveTimer = null;
+    let pendingDeleteAction = null;
+
+    function requestDelete(label, onConfirm) {
+      const modal = document.getElementById('deleteModal');
+      const desc = document.getElementById('deleteModalDesc');
+      if (!modal || !desc) return onConfirm();
+      desc.textContent = `'${label}' 항목을 삭제할까요?`;
+      pendingDeleteAction = onConfirm;
+      modal.classList.remove('hidden');
+    }
 
     function loadState() {
       try {
@@ -742,7 +747,18 @@
         badge.className = 'inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-700/80 text-slate-200';
       }
     };
-    window.showToast = function(msg) { showToast(msg); };
+    window.showToast = function(msg) {
+      const toast = document.getElementById('toast');
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2200);
+    };
 
     function fmtWonFromMan(val) {
       const num = Math.round(Number(val) || 0);
@@ -756,30 +772,16 @@
       return `${sign}${abs.toLocaleString()}만원`;
     }
 
-    function showToast(msg) {
-      const toast = document.getElementById('toast');
-      if (!toast) return;
-      toast.textContent = msg;
-      toast.classList.remove('opacity-0');
-      toast.classList.add('opacity-100');
-      clearTimeout(toast._timer);
-      toast._timer = setTimeout(() => {
-        toast.classList.remove('opacity-100');
-        toast.classList.add('opacity-0');
-      }, 2200);
+    function getCurrentYM() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     }
 
     function getEffectiveAssetAmount(asset) {
-      return Number(asset.amount) || 0;
+      return Number(asset && asset.amount) || 0;
     }
 
-    function getCurrentYM() {
-      const now = new Date();
-      const m = String(now.getMonth() + 1).padStart(2, '0');
-      return `${now.getFullYear()}-${m}`;
-    }
-
-    function recordMonthlySnapshot() {
+    function recordMonthlySnapshot(silent = false) {
       if (!Array.isArray(state.snapshots)) state.snapshots = [];
       const calc = calculateAll();
       const ym = getCurrentYM();
@@ -802,7 +804,18 @@
       }
       state.snapshots.sort((a, b) => a.ym.localeCompare(b.ym));
       onDataChange(false);
-      showToast(`${ym} 자산 기록이 저장되었습니다.`);
+      if (!silent) showToast(`${ym} 자산 기록이 저장되었습니다.`);
+    }
+
+    // 앱을 열 때 이번 달 기록이 없으면 자동으로 스냅샷 저장
+    function autoRecordMonthlySnapshotIfNeeded() {
+      if (!Array.isArray(state.snapshots)) state.snapshots = [];
+      const ym = getCurrentYM();
+      const exists = state.snapshots.some(s => s.ym === ym);
+      if (!exists) {
+        recordMonthlySnapshot(true);
+        showToast(`${ym} 월간 자산이 자동 기록되었습니다.`);
+      }
     }
 
     // 적금 탭의 각 상품을 자산 현황에 자동 연동하기 위한 계산 헬퍼 (시작월 기준 누적 금액 반영)
@@ -1062,9 +1075,12 @@
         goalListEl.querySelectorAll('[data-goal-del]').forEach(btn => {
           btn.addEventListener('click', (e) => {
             const i = Number(e.currentTarget.dataset.goalDel);
-            state.goals.splice(i, 1);
-            onDataChange(true);
-            showToast('재무 목표를 삭제했습니다.');
+            const label = state.goals[i]?.name || '목표';
+            requestDelete(label, () => {
+              state.goals.splice(i, 1);
+              onDataChange(true);
+              showToast('재무 목표를 삭제했습니다.');
+            });
           });
         });
       }
@@ -1149,10 +1165,13 @@
           histEl.querySelectorAll('[data-snap-del]').forEach(btn => {
             btn.addEventListener('click', (e) => {
               const i = Number(e.currentTarget.dataset.snapDel);
-              snaps.splice(i, 1);
-              state.snapshots = snaps;
-              onDataChange(false);
-              showToast('기록을 삭제했습니다.');
+              const label = snaps[i]?.ym ? `${snaps[i].ym} 기록` : '월별 기록';
+              requestDelete(label, () => {
+                snaps.splice(i, 1);
+                state.snapshots = snaps;
+                onDataChange(false);
+                showToast('기록을 삭제했습니다.');
+              });
             });
           });
         }
@@ -1225,8 +1244,13 @@
         onDataChange(false);
       }));
       aEl.querySelectorAll('[data-a-del]').forEach(el => el.addEventListener('click', (e) => {
-        state.assets.splice(Number(e.currentTarget.dataset.aDel), 1);
-        onDataChange(true);
+        const i = Number(e.currentTarget.dataset.aDel);
+        const label = state.assets[i]?.name || '자산';
+        requestDelete(label, () => {
+          state.assets.splice(i, 1);
+          onDataChange(true);
+          showToast('자산 항목을 삭제했습니다.');
+        });
       }));
 
       // 적금 탭 자동 연동 항목 렌더링 (시작월 기준 누적 금액 표시, 수정/삭제는 적금 탭에서 수행)
@@ -1277,8 +1301,13 @@
         onDataChange(false);
       }));
       dEl.querySelectorAll('[data-d-del]').forEach(el => el.addEventListener('click', (e) => {
-        state.debts.splice(Number(e.currentTarget.dataset.dDel), 1);
-        onDataChange(true);
+        const i = Number(e.currentTarget.dataset.dDel);
+        const label = state.debts[i]?.name || '부채';
+        requestDelete(label, () => {
+          state.debts.splice(i, 1);
+          onDataChange(true);
+          showToast('부채 항목을 삭제했습니다.');
+        });
       }));
     }
 
@@ -1316,8 +1345,13 @@
         onDataChange(false);
       }));
       iEl.querySelectorAll('[data-i-del]').forEach(el => el.addEventListener('click', (e) => {
-        state.incomes.splice(Number(e.currentTarget.dataset.iDel), 1);
-        onDataChange(true);
+        const i = Number(e.currentTarget.dataset.iDel);
+        const label = state.incomes[i]?.name || '수입';
+        requestDelete(label, () => {
+          state.incomes.splice(i, 1);
+          onDataChange(true);
+          showToast('수입 항목을 삭제했습니다.');
+        });
       }));
 
       // Helper for expense groups
@@ -1342,8 +1376,13 @@
           onDataChange(false);
         }));
         el.querySelectorAll('[data-eg-del]').forEach(btn => btn.addEventListener('click', (e) => {
-          state[listKey].splice(Number(e.currentTarget.dataset.egDel), 1);
-          onDataChange(true);
+          const i = Number(e.currentTarget.dataset.egDel);
+          const label = state[listKey][i]?.name || '지출';
+          requestDelete(label, () => {
+            state[listKey].splice(i, 1);
+            onDataChange(true);
+            showToast('지출 항목을 삭제했습니다.');
+          });
         }));
       }
 
@@ -1755,8 +1794,8 @@
         showToast('자산 항목을 추가했습니다.');
       });
       // 1번: 월별 스냅샷 기록 버튼
-      document.getElementById('btnRecordSnapshotSummary').addEventListener('click', recordMonthlySnapshot);
-      document.getElementById('btnRecordSnapshotAssets').addEventListener('click', recordMonthlySnapshot);
+      document.getElementById('btnRecordSnapshotSummary').addEventListener('click', () => recordMonthlySnapshot(false));
+      document.getElementById('btnRecordSnapshotAssets').addEventListener('click', () => recordMonthlySnapshot(false));
 
       // Debt add
       document.getElementById('btnToggleAddDebt').addEventListener('click', () => {
@@ -1830,20 +1869,21 @@
         showToast('적금 상품을 추가했습니다.');
       });
 
-      // Reset Modal
-      const resetModal = document.getElementById('resetModal');
-      document.getElementById('btnResetModal').addEventListener('click', () => resetModal.classList.remove('hidden'));
-      document.getElementById('btnCancelReset').addEventListener('click', () => resetModal.classList.add('hidden'));
-      document.getElementById('btnConfirmReset').addEventListener('click', () => {
-        state = JSON.parse(JSON.stringify(DEFAULT_STATE));
-        saveState();
-        resetModal.classList.add('hidden');
-        onDataChange(true);
-        showToast('예시 데이터로 초기화했습니다.');
+      // Delete Confirm Modal
+      const deleteModal = document.getElementById('deleteModal');
+      document.getElementById('btnCancelDelete').addEventListener('click', () => {
+        pendingDeleteAction = null;
+        deleteModal.classList.add('hidden');
+      });
+      document.getElementById('btnConfirmDelete').addEventListener('click', () => {
+        if (typeof pendingDeleteAction === 'function') pendingDeleteAction();
+        pendingDeleteAction = null;
+        deleteModal.classList.add('hidden');
       });
 
       // Initial render
       onDataChange(true);
+      autoRecordMonthlySnapshotIfNeeded();
     }
 
     window.addEventListener('DOMContentLoaded', init);
