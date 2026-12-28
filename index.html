@@ -150,7 +150,7 @@
           </div>
         </div>
 
-        <!-- 4번: 비상금 안전도 & 대출 원리금(DSR) 진단 배지 -->
+        <!-- 비상금 안전도 & 대출 원리금(DSR) 진단 배지 -->
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
           <h2 class="text-sm font-bold text-navy flex items-center gap-1.5">
             <span class="w-1.5 h-4 bg-emerald-500 rounded-full inline-block"></span>
@@ -176,7 +176,7 @@
           </div>
         </div>
 
-        <!-- 2번: 재무 목표(Goal) 진행률 바 -->
+        <!-- 재무 목표(Goal) 진행률 바 -->
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-sm font-bold text-navy flex items-center gap-1.5">
@@ -210,20 +210,55 @@
             <canvas id="assetDonutChart"></canvas>
           </div>
         </div>
+
+        <!-- 1번 & 4번: 월별 순자산 스냅샷 추이 & 저축 vs 변동 분리 -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-navy flex items-center gap-1.5">
+                <span class="w-1.5 h-4 bg-sky-500 rounded-full inline-block"></span>
+                월별 순자산 기록 추이
+              </h2>
+              <p id="snapshotDiffText" class="text-[11px] text-slate-500 mt-0.5">기록이 2개 이상 쌓이면 전월 대비 증감을 표시합니다.</p>
+            </div>
+            <button id="btnRecordSnapshotSummary" type="button" class="shrink-0 text-[11px] font-bold bg-sky-600 hover:bg-sky-700 active:scale-95 transition text-white px-2.5 py-1.5 rounded-lg shadow-sm">
+              + 이번 달 기록
+            </button>
+          </div>
+          <div id="snapshotBreakdownBox" class="hidden grid grid-cols-2 gap-2">
+            <div class="bg-blue-50/70 rounded-xl p-2.5 border border-blue-100">
+              <p class="text-[10px] text-navy/80 font-medium">순저축 누적 (넣은 돈)</p>
+              <p id="snapSavedAmt" class="text-sm font-bold text-navy mt-0.5">0만원</p>
+            </div>
+            <div class="bg-emerald-50/70 rounded-xl p-2.5 border border-emerald-100">
+              <p class="text-[10px] text-emerald-800/80 font-medium">평가손익·변동 (이자/수익)</p>
+              <p id="snapGainAmt" class="text-sm font-bold text-emerald-700 mt-0.5">0만원</p>
+            </div>
+          </div>
+          <div class="h-44 relative">
+            <canvas id="snapshotLineChart"></canvas>
+          </div>
+          <div id="snapshotHistoryList" class="space-y-1.5 max-h-36 overflow-y-auto pr-1"></div>
+        </div>
       </section>
 
       <!-- ==================== TAB 2: 자산·부채 ==================== -->
       <section id="tab-assets" class="tab-content space-y-3.5">
         <!-- 자산 카드 -->
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-          <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center justify-between mb-2">
             <div>
               <h2 class="text-sm font-bold text-navy">자산 현황</h2>
-              <p class="text-[11px] text-slate-400">단위: 만원</p>
+              <p class="text-[11px] text-slate-400">단위: 만원 · 자동납입 설정 시 월별 누적</p>
             </div>
-            <span id="badgeTotalAssets" class="text-xs font-bold text-navy bg-blue-50 px-2.5 py-1 rounded-lg">0원</span>
+            <div class="flex items-center gap-1.5">
+              <button id="btnRecordSnapshotAssets" type="button" class="text-[10px] font-bold bg-sky-50 hover:bg-sky-100 text-sky-700 px-2 py-1 rounded-lg border border-sky-200 transition">
+                이번 달 기록
+              </button>
+              <span id="badgeTotalAssets" class="text-xs font-bold text-navy bg-blue-50 px-2.5 py-1 rounded-lg">0원</span>
+            </div>
           </div>
-          <div id="assetList" class="space-y-2"></div>
+          <div id="assetList" class="space-y-2.5"></div>
           <button id="btnToggleAddAsset" type="button" class="mt-3 w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-navy transition">
             + 자산 항목 추가
           </button>
@@ -239,9 +274,10 @@
               </select>
               <input id="newAssetName" type="text" placeholder="항목명" class="input-field col-span-2 px-2.5 py-1.5 text-xs font-semibold">
             </div>
-            <div class="flex gap-2">
-              <input id="newAssetAmount" type="number" placeholder="금액 (만원)" class="input-field flex-1 px-2.5 py-1.5 text-right text-xs font-bold text-navy">
-              <button id="btnSubmitAddAsset" type="button" class="px-4 py-1.5 rounded-xl bg-navy text-white text-xs font-semibold">추가</button>
+            <div class="grid grid-cols-3 gap-2">
+              <input id="newAssetAmount" type="number" placeholder="기준 금액(만)" class="input-field px-2.5 py-1.5 text-right text-xs font-bold text-navy">
+              <input id="newAssetMonthlyAuto" type="number" placeholder="월 자동납입(만)" class="input-cream px-2.5 py-1.5 text-right text-xs font-bold text-emerald-700">
+              <button id="btnSubmitAddAsset" type="button" class="px-3 py-1.5 rounded-xl bg-navy text-white text-xs font-semibold">추가</button>
             </div>
           </div>
         </div>
@@ -585,7 +621,8 @@
       goals: [
         { id: 'g1', name: '비상금 3,000만원', type: 'emergency', target: 3000 },
         { id: 'g2', name: '순자산 5억 달성', type: 'netWorth', target: 50000 },
-      ]
+      ],
+      snapshots: []
     };
 
     const GOAL_TYPE_LABELS = {
@@ -600,6 +637,7 @@
     let charts = {};
     let cloudSaveHandler = null;
     let isRemoteUpdating = false;
+    let cloudSaveTimer = null;
 
     function loadState() {
       try {
@@ -607,6 +645,7 @@
         if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
         const parsed = JSON.parse(raw);
         if (!Array.isArray(parsed.goals)) parsed.goals = JSON.parse(JSON.stringify(DEFAULT_STATE.goals));
+        if (!Array.isArray(parsed.snapshots)) parsed.snapshots = [];
         return parsed;
       } catch (e) {
         return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -620,7 +659,11 @@
         // Ignore storage errors (e.g., restricted mobile/iFrame browsers)
       }
       if (!isRemoteUpdating && typeof cloudSaveHandler === 'function') {
-        cloudSaveHandler(state);
+        clearTimeout(cloudSaveTimer);
+        window.setSyncStatus('저장 중...', 'saving');
+        cloudSaveTimer = setTimeout(() => {
+          cloudSaveHandler(state);
+        }, 500);
       }
     }
 
@@ -629,6 +672,7 @@
       isRemoteUpdating = true;
       state = remoteState;
       if (!Array.isArray(state.goals)) state.goals = JSON.parse(JSON.stringify(DEFAULT_STATE.goals));
+      if (!Array.isArray(state.snapshots)) state.snapshots = [];
       if (!state.forecast) state.forecast = JSON.parse(JSON.stringify(DEFAULT_STATE.forecast));
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
       onDataChange(true);
@@ -676,11 +720,51 @@
       }, 2200);
     }
 
+    function getEffectiveAssetAmount(asset) {
+      const base = Number(asset.amount) || 0;
+      const monthlyAuto = Number(asset.monthlyAuto) || 0;
+      if (monthlyAuto <= 0 || !asset.autoStartYM) return base;
+      const now = new Date();
+      const [sy, sm] = String(asset.autoStartYM).split('-').map(Number);
+      if (!sy || !sm) return base;
+      const monthsPassed = Math.max(0, (now.getFullYear() - sy) * 12 + (now.getMonth() + 1 - sm));
+      return base + monthlyAuto * monthsPassed;
+    }
+
+    function getCurrentYM() {
+      const now = new Date();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      return `${now.getFullYear()}-${m}`;
+    }
+
+    function recordMonthlySnapshot() {
+      if (!Array.isArray(state.snapshots)) state.snapshots = [];
+      const calc = calculateAll();
+      const ym = getCurrentYM();
+      const entry = {
+        ym,
+        assets: Math.round(calc.totalAssets),
+        debts: Math.round(calc.totalDebts),
+        netWorth: Math.round(calc.netWorth),
+        monthlySavings: Math.round(calc.monthlySavings),
+        recordedAt: Date.now()
+      };
+      const existingIdx = state.snapshots.findIndex(s => s.ym === ym);
+      if (existingIdx >= 0) {
+        state.snapshots[existingIdx] = entry;
+      } else {
+        state.snapshots.push(entry);
+      }
+      state.snapshots.sort((a, b) => a.ym.localeCompare(b.ym));
+      onDataChange(false);
+      showToast(`${ym} 자산 스냅샷을 기록했습니다.`);
+    }
+
     function calculateAll() {
       const categoryTotals = {};
       ASSET_CATEGORIES.forEach(c => { categoryTotals[c] = 0; });
       const totalAssets = state.assets.reduce((sum, a) => {
-        const amt = Number(a.amount) || 0;
+        const amt = getEffectiveAssetAmount(a);
         if (categoryTotals[a.category] !== undefined) categoryTotals[a.category] += amt;
         else categoryTotals['기타자산'] += amt;
         return sum + amt;
@@ -911,6 +995,100 @@
           }
         }
       });
+
+      // 1번 & 4번: 월별 스냅샷 추이 및 저축 vs 변동 분리 표시
+      if (!Array.isArray(state.snapshots)) state.snapshots = [];
+      const snaps = [...state.snapshots].sort((a, b) => a.ym.localeCompare(b.ym));
+      const diffEl = document.getElementById('snapshotDiffText');
+      const boxEl = document.getElementById('snapshotBreakdownBox');
+      const savedEl = document.getElementById('snapSavedAmt');
+      const gainEl = document.getElementById('snapGainAmt');
+      const histEl = document.getElementById('snapshotHistoryList');
+
+      if (snaps.length >= 2) {
+        const prev = snaps[snaps.length - 2];
+        const curr = snaps[snaps.length - 1];
+        const diff = curr.netWorth - prev.netWorth;
+        const pct = prev.netWorth !== 0 ? (diff / Math.abs(prev.netWorth)) * 100 : 0;
+        const sign = diff >= 0 ? '▲' : '▼';
+        const colorCls = diff >= 0 ? 'text-emerald-600' : 'text-rose-600';
+        diffEl.innerHTML = `${prev.ym} 대비 <strong class="${colorCls}">${sign} ${fmtWonFromMan(Math.abs(diff))} (${pct.toFixed(1)}%)</strong>`;
+
+        // 4번: 저축 누적 vs 평가손익/변동 분리
+        const saved = Number(curr.monthlySavings) || 0;
+        const gain = diff - saved;
+        boxEl.classList.remove('hidden');
+        savedEl.textContent = `${saved >= 0 ? '+' : ''}${fmtWonFromMan(saved)}`;
+        gainEl.textContent = `${gain >= 0 ? '+' : ''}${fmtWonFromMan(gain)}`;
+        gainEl.className = `text-sm font-bold mt-0.5 ${gain >= 0 ? 'text-emerald-700' : 'text-rose-600'}`;
+      } else if (snaps.length === 1) {
+        diffEl.textContent = `첫 기록(${snaps[0].ym}) 완료! 다음 달 기록부터 증감·수익이 분리 표시됩니다.`;
+        boxEl.classList.add('hidden');
+      } else {
+        diffEl.textContent = '기록이 2개 이상 쌓이면 전월 대비 증감을 표시합니다.';
+        boxEl.classList.add('hidden');
+      }
+
+      if (histEl) {
+        if (snaps.length === 0) {
+          histEl.innerHTML = `<p class="text-[11px] text-slate-400 text-center py-2">아직 저장된 월별 기록이 없습니다.</p>`;
+        } else {
+          histEl.innerHTML = [...snaps].reverse().map((s, idxRev) => {
+            const origIdx = snaps.length - 1 - idxRev;
+            return `
+              <div class="flex items-center justify-between text-[11px] bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-100">
+                <span class="font-bold text-slate-700">${s.ym}</span>
+                <span class="text-slate-500">자산 ${fmtWonFromMan(s.assets)}</span>
+                <span class="font-bold text-emerald-700">순자산 ${fmtWonFromMan(s.netWorth)}</span>
+                <button data-snap-del="${origIdx}" type="button" class="text-slate-300 hover:text-rose-500 ml-1" title="기록 삭제">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+              </div>
+            `;
+          }).join('');
+          histEl.querySelectorAll('[data-snap-del]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+              const i = Number(e.currentTarget.dataset.snapDel);
+              snaps.splice(i, 1);
+              state.snapshots = snaps;
+              onDataChange(false);
+              showToast('기록을 삭제했습니다.');
+            });
+          });
+        }
+      }
+
+      const snapCtx = document.getElementById('snapshotLineChart')?.getContext('2d');
+      if (snapCtx) {
+        if (charts.snapshotLine) charts.snapshotLine.destroy();
+        charts.snapshotLine = new Chart(snapCtx, {
+          type: 'line',
+          data: {
+            labels: snaps.length > 0 ? snaps.map(s => s.ym) : [getCurrentYM()],
+            datasets: [{
+              label: '순자산',
+              data: snaps.length > 0 ? snaps.map(s => Math.round(s.netWorth / 100) / 100) : [Math.round(calc.netWorth / 100) / 100],
+              borderColor: '#0284C7',
+              backgroundColor: 'rgba(2, 132, 199, 0.1)',
+              fill: true,
+              tension: 0.3,
+              pointRadius: 3
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: (c) => ` 순자산: ${c.raw.toFixed(2)}억원` } }
+            },
+            scales: {
+              y: { ticks: { callback: (v) => v + '억', font: { size: 10 } } },
+              x: { ticks: { font: { size: 10 } } }
+            }
+          }
+        });
+      }
     }
 
     function renderAssets(calc) {
@@ -919,18 +1097,39 @@
       document.getElementById('debtWeightedRate').textContent = `가중평균금리: ${calc.weightedRate.toFixed(2)}%`;
 
       const aEl = document.getElementById('assetList');
-      aEl.innerHTML = state.assets.map((a, idx) => `
-        <div class="flex items-center gap-1.5 bg-slate-50 p-2 rounded-xl border border-slate-100">
-          <select data-a-cat="${idx}" class="input-cream px-1.5 py-1 text-[10px] font-semibold text-slate-700 w-[68px]">
-            ${ASSET_CATEGORIES.map(c => `<option value="${c}" ${a.category === c ? 'selected' : ''}>${c}</option>`).join('')}
-          </select>
-          <input data-a-name="${idx}" type="text" value="${a.name}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-medium text-slate-800">
-          <input data-a-amt="${idx}" type="number" value="${a.amount}" class="input-field w-20 px-2 py-1 text-right text-xs font-bold text-navy">
-          <button data-a-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-1">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-          </button>
+      aEl.innerHTML = state.assets.map((a, idx) => {
+        const effAmt = getEffectiveAssetAmount(a);
+        const pct = calc.totalAssets > 0 ? Math.min(100, (effAmt / calc.totalAssets) * 100) : 0;
+        const autoVal = Number(a.monthlyAuto) || 0;
+        const diffAuto = effAmt - (Number(a.amount) || 0);
+        return `
+        <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100 space-y-1.5">
+          <div class="flex items-center gap-1.5">
+            <select data-a-cat="${idx}" class="input-cream px-1.5 py-1 text-[10px] font-semibold text-slate-700 w-[68px]">
+              ${ASSET_CATEGORIES.map(c => `<option value="${c}" ${a.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+            </select>
+            <input data-a-name="${idx}" type="text" value="${a.name}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-medium text-slate-800">
+            <input data-a-amt="${idx}" type="number" value="${a.amount}" class="input-field w-20 px-2 py-1 text-right text-xs font-bold text-navy" title="기준 금액(만원)">
+            <button data-a-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-1">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <!-- 2번: 월 자동납입 누적 & 3번: 자산별 비중(%) 가로 막대 -->
+          <div class="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+            <div class="flex items-center gap-1">
+              <span>월 자동납입</span>
+              <input data-a-auto="${idx}" type="number" value="${autoVal}" placeholder="0" class="input-cream w-14 px-1.5 py-0.5 text-right text-[10px] font-bold text-emerald-700">
+              <span>만</span>
+              ${diffAuto > 0 ? `<span class="text-emerald-600 font-semibold">(누적 +${diffAuto.toLocaleString()}만)</span>` : ''}
+            </div>
+            <span class="font-bold text-navy shrink-0">${pct.toFixed(1)}%</span>
+          </div>
+          <div class="w-full bg-slate-200/80 rounded-full h-1.5 overflow-hidden">
+            <div class="bg-navy h-1.5 rounded-full transition-all duration-300" style="width:${pct}%"></div>
+          </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
 
       aEl.querySelectorAll('[data-a-cat]').forEach(el => el.addEventListener('change', (e) => {
         state.assets[Number(e.target.dataset.aCat)].category = e.target.value;
@@ -942,6 +1141,15 @@
       }));
       aEl.querySelectorAll('[data-a-amt]').forEach(el => el.addEventListener('input', (e) => {
         state.assets[Number(e.target.dataset.aAmt)].amount = Number(e.target.value) || 0;
+        onDataChange(false);
+      }));
+      aEl.querySelectorAll('[data-a-auto]').forEach(el => el.addEventListener('input', (e) => {
+        const idx = Number(e.target.dataset.aAuto);
+        const val = Number(e.target.value) || 0;
+        state.assets[idx].monthlyAuto = val;
+        if (val > 0 && !state.assets[idx].autoStartYM) {
+          state.assets[idx].autoStartYM = getCurrentYM();
+        }
         onDataChange(false);
       }));
       aEl.querySelectorAll('[data-a-del]').forEach(el => el.addEventListener('click', (e) => {
@@ -1289,6 +1497,10 @@
       bindForecastPair('rangeExpenseGrowth', 'numExpenseGrowth', 'expenseGrowth');
       bindForecastPair('rangeInvestReturn', 'numInvestReturn', 'investReturn');
       bindForecastPair('rangeAnnualDebtRepay', 'numAnnualDebtRepay', 'annualDebtRepay');
+      document.getElementById('chkIncludeSavings').addEventListener('change', (e) => {
+        state.forecast.includeSavings = e.target.checked;
+        onDataChange(false);
+      });
 
       // Goal add
       document.getElementById('btnToggleAddGoal').addEventListener('click', () => {
@@ -1315,13 +1527,26 @@
         const category = document.getElementById('newAssetCat').value;
         const name = document.getElementById('newAssetName').value.trim() || '새 자산';
         const amount = Number(document.getElementById('newAssetAmount').value) || 0;
-        state.assets.push({ id: 'a' + Date.now(), category, name, amount });
+        const monthlyAuto = Number(document.getElementById('newAssetMonthlyAuto').value) || 0;
+        state.assets.push({
+          id: 'a' + Date.now(),
+          category,
+          name,
+          amount,
+          monthlyAuto,
+          autoStartYM: monthlyAuto > 0 ? getCurrentYM() : null
+        });
         document.getElementById('newAssetName').value = '';
         document.getElementById('newAssetAmount').value = '';
+        document.getElementById('newAssetMonthlyAuto').value = '';
         document.getElementById('addAssetForm').classList.add('hidden');
         onDataChange(true);
         showToast('자산 항목을 추가했습니다.');
       });
+
+      // 1번: 월별 스냅샷 기록 버튼
+      document.getElementById('btnRecordSnapshotSummary').addEventListener('click', recordMonthlySnapshot);
+      document.getElementById('btnRecordSnapshotAssets').addEventListener('click', recordMonthlySnapshot);
 
       // Debt add
       document.getElementById('btnToggleAddDebt').addEventListener('click', () => {
@@ -1429,10 +1654,6 @@
       onSnapshot
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    // =========================================================================
-    // [필수] 본인 Firebase 프로젝트 설정(firebaseConfig)을 아래에 그대로 붙여넣으세요.
-    // Firebase 콘솔 → 프로젝트 설정(톱니바퀴) → 일반 → 내 앱 → SDK 설정 및 구성
-    // =========================================================================
     const firebaseConfig = {
       apiKey: "AIzaSyDolfSWLAylD2OZ2qsQh2cDdLANQdo6O5k",
       authDomain: "account-book-26c76.firebaseapp.com",
@@ -1448,130 +1669,111 @@
     const userPhoto = document.getElementById('authUserPhoto');
     const userEmail = document.getElementById('authUserEmail');
 
-    const isConfigured =
-      firebaseConfig.apiKey &&
-      !firebaseConfig.apiKey.includes('YOUR_') &&
-      firebaseConfig.projectId &&
-      !firebaseConfig.projectId.includes('YOUR_');
-
     let unsubscribeSnapshot = null;
 
-    if (!isConfigured) {
-      // firebaseConfig가 아직 기본값인 경우에도 앱이 깨지지 않고 로컬 모드로 동작
-      window.setSyncStatus('로컬 저장 모드', 'local');
-      btnLogin.addEventListener('click', () => {
-        window.showToast('index.html 하단의 firebaseConfig에 본인 값을 먼저 입력해 주세요.');
+    try {
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+      const provider = new GoogleAuthProvider();
+
+      btnLogin.addEventListener('click', async () => {
+        try {
+          await signInWithPopup(auth, provider);
+        } catch (err) {
+          console.error('Google 로그인 실패:', err);
+          window.showToast('로그인 실패: 승인된 도메인 및 Auth 설정을 확인하세요.');
+        }
       });
-    } else {
-      try {
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
-        const provider = new GoogleAuthProvider();
 
-        btnLogin.addEventListener('click', async () => {
+      btnLogout.addEventListener('click', async () => {
+        try {
+          await signOut(auth);
+          window.showToast('로그아웃되었습니다. 로컬 저장 모드로 전환합니다.');
+        } catch (err) {
+          console.error('로그아웃 실패:', err);
+        }
+      });
+
+      onAuthStateChanged(auth, (user) => {
+        if (unsubscribeSnapshot) {
+          unsubscribeSnapshot();
+          unsubscribeSnapshot = null;
+        }
+
+        if (!user) {
+          btnLogin.classList.remove('hidden');
+          btnLogout.classList.add('hidden');
+          userPhoto.classList.add('hidden');
+          userEmail.textContent = 'Google 로그인 시 클라우드 실시간 동기화';
+          window.setCloudSaveHandler(null);
+          window.setSyncStatus('로컬 저장 모드', 'local');
+          return;
+        }
+
+        btnLogin.classList.add('hidden');
+        btnLogout.classList.remove('hidden');
+        userEmail.textContent = user.email || user.displayName || '로그인됨';
+        if (user.photoURL) {
+          userPhoto.src = user.photoURL;
+          userPhoto.classList.remove('hidden');
+        } else {
+          userPhoto.classList.add('hidden');
+        }
+
+        // 공용 방 경로(가족/공동 편집용) — 보안 규칙의 경로와 일치
+        const stateDocRef = doc(db, 'households', 'family-main');
+
+        window.setCloudSaveHandler(async (currentState) => {
+          if (!auth.currentUser) return;
           try {
-            await signInWithPopup(auth, provider);
+            window.setSyncStatus('저장 중...', 'saving');
+            await setDoc(stateDocRef, {
+              payload: JSON.stringify(currentState),
+              updatedAt: Date.now()
+            });
+            window.setSyncStatus('클라우드 저장됨', 'cloud');
           } catch (err) {
-            console.error('Google 로그인 실패:', err);
-            window.showToast('로그인 실패: 승인된 도메인 및 Auth 설정을 확인하세요.');
-          }
-        });
-
-        btnLogout.addEventListener('click', async () => {
-          try {
-            await signOut(auth);
-            window.showToast('로그아웃되었습니다. 로컬 저장 모드로 전환합니다.');
-          } catch (err) {
-            console.error('로그아웃 실패:', err);
-          }
-        });
-
-        onAuthStateChanged(auth, (user) => {
-          if (unsubscribeSnapshot) {
-            unsubscribeSnapshot();
-            unsubscribeSnapshot = null;
-          }
-
-          if (!user) {
-            // 로그아웃 상태 -> 로컬 저장 모드
-            btnLogin.classList.remove('hidden');
-            btnLogout.classList.add('hidden');
-            userPhoto.classList.add('hidden');
-            userEmail.textContent = 'Google 로그인 시 클라우드 실시간 동기화';
-            window.setCloudSaveHandler(null);
+            console.error('Firestore 저장 오류:', err);
             window.setSyncStatus('로컬 저장 모드', 'local');
-            return;
           }
+        });
 
-          // 로그인 완료 상태 -> UI 업데이트
-          btnLogin.classList.add('hidden');
-          btnLogout.classList.remove('hidden');
-          userEmail.textContent = user.email || user.displayName || '로그인됨';
-          if (user.photoURL) {
-            userPhoto.src = user.photoURL;
-            userPhoto.classList.remove('hidden');
-          } else {
-            userPhoto.classList.add('hidden');
-          }
-
-          // 보안 규칙과 일치하는 경로: users/{user.uid}/household/state
-          const stateDocRef = doc(db, 'households', 'family-main');
-
-          let saveDebounceTimer = null;
-          window.setCloudSaveHandler((currentState) => {
-            if (!auth.currentUser) return;
-            window.setSyncStatus('입력 중...', 'saving');
-            clearTimeout(saveDebounceTimer);
-            saveDebounceTimer = setTimeout(async () => {
+        let initializedFromCloud = false;
+        unsubscribeSnapshot = onSnapshot(
+          stateDocRef,
+          (snap) => {
+            // 내가 방금 보낸 쓰기 이벤트면 화면 다시 그리기 방지 (입력 커서 끊김 방지)
+            if (snap.metadata && snap.metadata.hasPendingWrites) {
+              return;
+            }
+            if (snap.exists() && snap.data().payload) {
               try {
-                window.setSyncStatus('저장 중...', 'saving');
-                await setDoc(stateDocRef, {
-                  payload: JSON.stringify(currentState),
-                  updatedAt: Date.now()
-                });
+                const remote = JSON.parse(snap.data().payload);
+                window.applyRemoteState(remote);
                 window.setSyncStatus('클라우드 저장됨', 'cloud');
-              } catch (err) {
-                console.error('Firestore 저장 오류:', err);
+              } catch (e) {
+                console.error('데이터 파싱 오류:', e);
                 window.setSyncStatus('로컬 저장 모드', 'local');
               }
-            }, 500);
-          });
-
-          let initializedFromCloud = false;
-          unsubscribeSnapshot = onSnapshot(
-            stateDocRef,
-            (snap) => {
-              // 내가 방금 입력해서 아직 로컬 대기 중인(pending) 스냅샷은 무시 -> 커서 끊김 방지
-              if (snap.metadata.hasPendingWrites) return;
-              if (snap.exists() && snap.data().payload) {
-                try {
-                  const remote = JSON.parse(snap.data().payload);
-                  window.applyRemoteState(remote);
-                  window.setSyncStatus('클라우드 저장됨', 'cloud');
-                } catch (e) {
-                  console.error('데이터 파싱 오류:', e);
-                  window.setSyncStatus('로컬 저장 모드', 'local');
-                }
-              } else if (!initializedFromCloud) {
-                initializedFromCloud = true;
-                const cur = window.getAppState();
-                setDoc(stateDocRef, { payload: JSON.stringify(cur), updatedAt: Date.now() })
-                  .then(() => window.setSyncStatus('클라우드 저장됨', 'cloud'))
-                  .catch(() => window.setSyncStatus('로컬 저장 모드', 'local'));
-              }
+            } else if (!initializedFromCloud) {
               initializedFromCloud = true;
-            },
-            (err) => {
-              console.error('Firestore 실시간 구독 오류:', err);
-              window.setSyncStatus('로컬 저장 모드', 'local');
+              const cur = window.getAppState();
+              setDoc(stateDocRef, { payload: JSON.stringify(cur), updatedAt: Date.now() })
+                .then(() => window.setSyncStatus('클라우드 저장됨', 'cloud'))
+                .catch(() => window.setSyncStatus('로컬 저장 모드', 'local'));
             }
-          );
-        });
-      } catch (e) {
-        console.error('Firebase 초기화 오류:', e);
-        window.setSyncStatus('로컬 저장 모드', 'local');
-      }
+            initializedFromCloud = true;
+          },
+          (err) => {
+            console.error('Firestore 실시간 구독 오류:', err);
+            window.setSyncStatus('로컬 저장 모드', 'local');
+          }
+        );
+      });
+    } catch (e) {
+      console.error('Firebase 초기화 오류:', e);
+      window.setSyncStatus('로컬 저장 모드', 'local');
     }
   </script>
 </body>
