@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -78,7 +79,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-extrabold tracking-tight truncate">모바일 가계 자산관리</h1>
-            <button id="btnVersionInfo" type="button" class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-white/15 hover:bg-white/25 active:scale-95 transition text-slate-100" title="버전 기록 보기">v1.1</button>
+            <button id="btnVersionInfo" type="button" class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-white/15 hover:bg-white/25 active:scale-95 transition text-slate-100" title="버전 기록 보기">v1.3</button>
           </div>
           <p class="text-[10px] text-slate-300">요약 · 자산/부채 · 수입/지출 · 통계 · 예적금</p>
         </div>
@@ -395,12 +396,15 @@
       <section id="tab-forecast" class="tab-content space-y-3.5">
         <!-- 통계 1: 카테고리별 자산 비중 & 금액 요약 -->
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-bold text-navy flex items-center gap-1.5">
-              <span class="w-1.5 h-4 bg-navy rounded-full inline-block"></span>
-              자산 카테고리별 통계
-            </h2>
-            <span id="statTotalAssetsBadge" class="text-[11px] font-bold text-navy bg-blue-50 px-2 py-0.5 rounded-lg">0원</span>
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-navy flex items-center gap-1.5">
+                <span class="w-1.5 h-4 bg-navy rounded-full inline-block"></span>
+                자산 카테고리별 통계
+              </h2>
+              <p class="text-[10px] text-slate-400 mt-0.5">괄호( )는 전월대비 증감액</p>
+            </div>
+            <span id="statTotalAssetsBadge" class="text-[11px] font-bold text-navy bg-blue-50 px-2 py-0.5 rounded-lg shrink-0">0원</span>
           </div>
           <div id="statAssetCategoryList" class="space-y-2"></div>
         </div>
@@ -638,8 +642,22 @@
 
   <script>
     const STORAGE_KEY = 'household_asset_mobile_v2';
-    const APP_VERSION = 'v1.1';
+    const APP_VERSION = 'v1.3';
     const VERSION_HISTORY = [
+      {
+        version: 'v1.3',
+        date: '2026-12-28',
+        changes: [
+          '통계 탭의 자산 카테고리별 통계 및 총자산 배지에 전월 대비 증감액을 괄호로 표시',
+        ],
+      },
+      {
+        version: 'v1.2',
+        date: '2026-12-28',
+        changes: [
+          '예적금 탭 및 자산·부채 연동 카드의 누적 금액을 원금 + 이자(세후) 방식으로 상세 표시',
+        ],
+      },
       {
         version: 'v1.1',
         date: '2026-12-28',
@@ -917,7 +935,9 @@
           ? (m * r * elapsed / 12)
           : (m * r * elapsed * (elapsed + 1) / 24);
         const accAfterInterest = accPreInterest * (1 - taxRate);
-        const accumulated = Math.round(accPrincipal + accAfterInterest);
+        const accPrincipalRounded = Math.round(accPrincipal);
+        const accAfterInterestRounded = Math.round(accAfterInterest);
+        const accumulated = accPrincipalRounded + accAfterInterestRounded;
 
         return {
           type,
@@ -927,8 +947,8 @@
           startYM: s.startYM || '',
           elapsed,
           accumulated,
-          accPrincipal: Math.round(accPrincipal),
-          accAfterInterest: Math.round(accAfterInterest),
+          accPrincipal: accPrincipalRounded,
+          accAfterInterest: accAfterInterestRounded,
           maturity,
           afterInterest: Math.round(afterInterest),
         };
@@ -1339,9 +1359,12 @@
                 </div>
                 <span class="text-xs font-bold text-emerald-700 shrink-0">${fmtWonFromMan(item.accumulated)}</span>
               </div>
-              <div class="flex items-center justify-between text-[10px] text-slate-500">
-                <span>${item.startYM ? `${item.startYM} 시작 · ` : ''}${item.elapsed}/${item.months}개월 경과</span>
-                <span>만기 ${fmtWonFromMan(item.maturity)}</span>
+              <div class="flex items-center justify-between gap-2 text-[10px]">
+                <span class="font-medium text-emerald-700/85">원금 ${fmtWonFromMan(item.accPrincipal)} + 이자 ${fmtWonFromMan(item.accAfterInterest)}</span>
+                <span class="text-slate-500 shrink-0">만기 ${fmtWonFromMan(item.maturity)}</span>
+              </div>
+              <div class="text-[10px] text-slate-400">
+                ${item.startYM ? `${item.startYM} 시작 · ` : ''}${item.elapsed}/${item.months}개월 경과
               </div>
             </div>
           `;
@@ -1472,7 +1495,19 @@
       // --- 통계 1: 자산 카테고리별 통계 ---
       const statTotalEl = document.getElementById('statTotalAssetsBadge');
       const statCatEl = document.getElementById('statAssetCategoryList');
-      if (statTotalEl) statTotalEl.textContent = fmtWonFromMan(calc.totalAssets);
+      const curYM = getCurrentYM();
+      const prevSnap = Array.isArray(state.snapshots)
+        ? [...state.snapshots].filter(s => s.ym && s.ym < curYM).sort((a, b) => a.ym.localeCompare(b.ym)).pop() || null
+        : null;
+
+      if (statTotalEl) {
+        const totalDiff = (prevSnap && typeof prevSnap.assets === 'number')
+          ? Math.round(calc.totalAssets) - Math.round(prevSnap.assets)
+          : 0;
+        const diffCls = totalDiff > 0 ? 'text-emerald-600' : (totalDiff < 0 ? 'text-rose-600' : 'text-slate-400');
+        const diffTxt = totalDiff > 0 ? `+${fmtWonFromMan(totalDiff)}` : fmtWonFromMan(totalDiff);
+        statTotalEl.innerHTML = `${fmtWonFromMan(calc.totalAssets)} <span class="text-[10px] ${diffCls}">(전월대비 ${diffTxt})</span>`;
+      }
       if (statCatEl) {
         const catColors = {
           '유동성': 'bg-sky-500',
@@ -1485,11 +1520,17 @@
         statCatEl.innerHTML = ASSET_CATEGORIES.map(cat => {
           const amt = calc.categoryTotals[cat] || 0;
           const pct = calc.totalAssets > 0 ? (amt / calc.totalAssets) * 100 : 0;
+          const diff = (prevSnap && prevSnap.categoryTotals)
+            ? Math.round(amt) - Math.round(Number(prevSnap.categoryTotals[cat]) || 0)
+            : 0;
+          const diffCls = diff > 0 ? 'text-emerald-600' : (diff < 0 ? 'text-rose-600' : 'text-slate-400');
+          const diffTxt = diff > 0 ? `+${fmtWonFromMan(diff)}` : fmtWonFromMan(diff);
+          const diffHtml = ` <span class="text-[10px] font-semibold ${diffCls}">(${diffTxt})</span>`;
           return `
             <div class="space-y-1">
               <div class="flex items-center justify-between text-[11px]">
                 <span class="font-semibold text-slate-700">${cat}</span>
-                <span class="text-slate-600"><strong class="text-navy">${fmtWonFromMan(amt)}</strong> <span class="text-[10px] text-slate-400">(${pct.toFixed(1)}%)</span></span>
+                <span class="text-slate-600"><strong class="text-navy">${fmtWonFromMan(amt)}</strong>${diffHtml} <span class="text-[10px] text-slate-400">${pct.toFixed(1)}%</span></span>
               </div>
               <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                 <div class="h-2 rounded-full ${catColors[cat] || 'bg-slate-400'}" style="width:${Math.min(100, pct)}%"></div>
@@ -1683,14 +1724,18 @@
         }
         const accPrincipal = isDeposit ? (elapsed > 0 ? m : 0) : (m * elapsed);
         const accAfterInterest = (isDeposit ? (m * r * elapsed / 12) : (m * r * elapsed * (elapsed + 1) / 24)) * (1 - taxRate);
-        const accumulated = Math.round(accPrincipal + accAfterInterest);
+        const accPrincipalRounded = Math.round(accPrincipal);
+        const accAfterInterestRounded = Math.round(accAfterInterest);
+        const accumulated = accPrincipalRounded + accAfterInterestRounded;
 
         const accLabelEl = document.querySelector(`[data-s-acc-label="${idx}"]`);
         const accValEl = document.querySelector(`[data-s-acc-val="${idx}"]`);
+        const accBreakEl = document.querySelector(`[data-s-acc-breakdown="${idx}"]`);
         const intValEl = document.querySelector(`[data-s-int-val="${idx}"]`);
         const matValEl = document.querySelector(`[data-s-mat-val="${idx}"]`);
         if (accLabelEl) accLabelEl.textContent = `현재 누적 (${elapsed}/${n}개월)`;
         if (accValEl) accValEl.textContent = fmtWonFromMan(accumulated);
+        if (accBreakEl) accBreakEl.textContent = `원금 ${fmtWonFromMan(accPrincipalRounded)} + 이자 ${fmtWonFromMan(accAfterInterestRounded)}`;
         if (intValEl) intValEl.textContent = `세후이자 +${fmtWonFromMan(afterInterest)} · `;
         if (matValEl) matValEl.textContent = `만기 ${fmtWonFromMan(maturity)}`;
 
@@ -1769,7 +1814,9 @@
         const accAfterInterest = (isDeposit
           ? (m * r * elapsed / 12)
           : (m * r * elapsed * (elapsed + 1) / 24)) * (1 - taxRate);
-        const accumulated = Math.round(accPrincipal + accAfterInterest);
+        const accPrincipalRounded = Math.round(accPrincipal);
+        const accAfterInterestRounded = Math.round(accAfterInterest);
+        const accumulated = accPrincipalRounded + accAfterInterestRounded;
 
         sLabels.push(s.name);
         sPrincipals.push(Math.round(principal));
@@ -1795,7 +1842,10 @@
               </div>
               <div>
                 <p data-s-acc-label="${idx}" class="text-[10px] text-slate-400">현재 누적 (${elapsed}/${n}개월)</p>
-                <div data-s-acc-val="${idx}" class="w-full px-2 py-1 text-right text-xs font-bold text-emerald-700 bg-emerald-50 rounded-lg border border-emerald-200/70">${fmtWonFromMan(accumulated)}</div>
+                <div class="w-full px-2 py-1 text-right bg-emerald-50 rounded-lg border border-emerald-200/70">
+                  <div data-s-acc-val="${idx}" class="text-xs font-bold text-emerald-700 leading-tight">${fmtWonFromMan(accumulated)}</div>
+                  <div data-s-acc-breakdown="${idx}" class="text-[9px] text-emerald-700/80 leading-tight mt-0.5">원금 ${fmtWonFromMan(accPrincipalRounded)} + 이자 ${fmtWonFromMan(accAfterInterestRounded)}</div>
+                </div>
               </div>
             </div>
             <div class="grid grid-cols-3 gap-1.5">
@@ -2303,3 +2353,4 @@
   </script>
 </body>
 </html>
+```
