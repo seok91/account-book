@@ -1516,7 +1516,7 @@
           }
 
           // 보안 규칙과 일치하는 경로: users/{user.uid}/household/state
-          const stateDocRef = doc(db, 'users', user.uid, 'household', 'state');
+          const stateDocRef = doc(db, 'households', 'family-main');
 
           let saveDebounceTimer = null;
           window.setCloudSaveHandler((currentState) => {
