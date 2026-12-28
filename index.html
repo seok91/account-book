@@ -1671,6 +1671,31 @@
         state.savings[Number(e.target.dataset.sStartym)].startYM = e.target.value;
         onDataChange(true);
       }));
+      el.querySelectorAll('[data-s-monthly]').forEach(inp => inp.addEventListener('input', (e) => {
+        state.savings[Number(e.target.dataset.sMonthly)].monthly = Number(e.target.value) || 0;
+        onDataChange(false);
+      }));
+      el.querySelectorAll('[data-s-rate]').forEach(inp => inp.addEventListener('input', (e) => {
+        state.savings[Number(e.target.dataset.sRate)].rate = Number(e.target.value) || 0;
+        onDataChange(false);
+      }));
+      el.querySelectorAll('[data-s-months]').forEach(inp => inp.addEventListener('input', (e) => {
+        state.savings[Number(e.target.dataset.sMonths)].months = Number(e.target.value) || 0;
+        onDataChange(false);
+      }));
+      el.querySelectorAll('[data-s-tax]').forEach(inp => inp.addEventListener('change', (e) => {
+        state.savings[Number(e.target.dataset.sTax)].taxType = e.target.value;
+        onDataChange(true);
+      }));
+      el.querySelectorAll('[data-s-del]').forEach(btn => btn.addEventListener('click', (e) => {
+        const i = Number(e.currentTarget.dataset.sDel);
+        const label = state.savings[i]?.name || '적금';
+        requestDelete(label, () => {
+          state.savings.splice(i, 1);
+          onDataChange(true);
+          showToast('적금 상품을 삭제했습니다.');
+        });
+      }));
 
       const sbCtx = document.getElementById('savingsBarChart').getContext('2d');
       if (charts.savingsBar) charts.savingsBar.destroy();
