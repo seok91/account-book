@@ -8,6 +8,8 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- SortableJS (모바일 터치 + PC 마우스 드래그 순서 변경) -->
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
   <!-- Inter & Noto Sans KR -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -58,6 +60,14 @@
     .tab-content.active {
       display: block;
     }
+    .sortable-ghost {
+      opacity: 0.4;
+      background-color: #EFF6FF !important;
+      border-color: #93C5FD !important;
+    }
+    .sortable-chosen {
+      box-shadow: 0 4px 12px rgba(30, 58, 95, 0.15);
+    }
   </style>
 </head>
 <body class="text-slate-800 antialiased">
@@ -68,7 +78,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-extrabold tracking-tight truncate">모바일 가계 자산관리</h1>
-            <button id="btnVersionInfo" type="button" class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-white/15 hover:bg-white/25 active:scale-95 transition text-slate-100" title="버전 기록 보기">v1.0</button>
+            <button id="btnVersionInfo" type="button" class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-white/15 hover:bg-white/25 active:scale-95 transition text-slate-100" title="버전 기록 보기">v1.1</button>
           </div>
           <p class="text-[10px] text-slate-300">요약 · 자산/부채 · 수입/지출 · 통계 · 예적금</p>
         </div>
@@ -628,8 +638,15 @@
 
   <script>
     const STORAGE_KEY = 'household_asset_mobile_v2';
-    const APP_VERSION = 'v1.0';
+    const APP_VERSION = 'v1.1';
     const VERSION_HISTORY = [
+      {
+        version: 'v1.1',
+        date: '2026-12-28',
+        changes: [
+          '자산·부채, 수입·지출, 예적금 목록 드래그 앤 드롭 순서 변경 기능 추가 (모바일 터치·PC 마우스 지원)',
+        ],
+      },
       {
         version: 'v1.0',
         date: '2026-12-28',
@@ -711,6 +728,7 @@
     };
 
     const ASSET_CATEGORIES = ['유동성', '예적금', '투자자산', '부동산', '연금/장기', '기타자산'];
+    const DRAG_HANDLE_HTML = `<span class="drag-handle cursor-grab active:cursor-grabbing text-slate-300 hover:text-slate-500 p-0.5 touch-none shrink-0" title="드래그하여 순서 변경"><svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M7 4a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm9-12a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"/></svg></span>`;
     let state = loadState();
     let charts = {};
     let cloudSaveHandler = null;
@@ -1271,13 +1289,14 @@
 
       const aEl = document.getElementById('assetList');
       const manualAssetsHtml = state.assets.map((a, idx) => `
-        <div class="flex items-center gap-1.5 bg-slate-50 p-2 rounded-xl border border-slate-100">
-          <select data-a-cat="${idx}" class="input-cream px-1.5 py-1 text-[10px] font-semibold text-slate-700 w-[68px]">
+        <div class="sortable-item flex items-center gap-1 bg-slate-50 p-2 rounded-xl border border-slate-100">
+          ${DRAG_HANDLE_HTML}
+          <select data-a-cat="${idx}" class="input-cream px-1.5 py-1 text-[10px] font-semibold text-slate-700 w-[64px]">
             ${ASSET_CATEGORIES.map(c => `<option value="${c}" ${a.category === c ? 'selected' : ''}>${c}</option>`).join('')}
           </select>
           <input data-a-name="${idx}" type="text" value="${escapeHtml(a.name)}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-medium text-slate-800">
-          <input data-a-amt="${idx}" type="number" value="${a.amount}" class="input-field w-20 px-2 py-1 text-right text-xs font-bold text-navy" title="금액(만원)">
-          <button data-a-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-1">
+          <input data-a-amt="${idx}" type="number" value="${a.amount}" class="input-field w-[72px] px-2 py-1 text-right text-xs font-bold text-navy" title="금액(만원)">
+          <button data-a-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-0.5 shrink-0">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
           </button>
         </div>
@@ -1332,12 +1351,13 @@
 
       const dEl = document.getElementById('debtList');
       dEl.innerHTML = state.debts.map((d, idx) => `
-        <div class="flex items-center gap-1.5 bg-rose-50/40 p-2 rounded-xl border border-rose-100">
+        <div class="sortable-item flex items-center gap-1 bg-rose-50/40 p-2 rounded-xl border border-rose-100">
+          ${DRAG_HANDLE_HTML}
           <input data-d-name="${idx}" type="text" value="${escapeHtml(d.name)}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-medium text-slate-800">
-          <input data-d-amt="${idx}" type="number" value="${d.amount}" class="input-field w-20 px-2 py-1 text-right text-xs font-bold text-rose-700">
-          <input data-d-rate="${idx}" type="number" step="0.1" value="${d.rate}" class="input-cream w-14 px-1.5 py-1 text-right text-xs font-bold text-slate-700">
+          <input data-d-amt="${idx}" type="number" value="${d.amount}" class="input-field w-[72px] px-2 py-1 text-right text-xs font-bold text-rose-700">
+          <input data-d-rate="${idx}" type="number" step="0.1" value="${d.rate}" class="input-cream w-12 px-1 py-1 text-right text-xs font-bold text-slate-700">
           <span class="text-[10px] text-slate-400">%</span>
-          <button data-d-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-0.5">
+          <button data-d-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-0.5 shrink-0">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
           </button>
         </div>
@@ -1374,14 +1394,15 @@
       // Income
       const iEl = document.getElementById('incomeList');
       iEl.innerHTML = state.incomes.map((item, idx) => `
-        <div class="flex items-center gap-1.5 bg-slate-50 p-2 rounded-xl border border-slate-100">
+        <div class="sortable-item flex items-center gap-1 bg-slate-50 p-2 rounded-xl border border-slate-100">
+          ${DRAG_HANDLE_HTML}
           <select data-i-freq="${idx}" class="input-cream px-1.5 py-1 text-[10px] font-semibold">
             <option value="month" ${item.freq === 'month' ? 'selected' : ''}>월</option>
             <option value="year" ${item.freq === 'year' ? 'selected' : ''}>연</option>
           </select>
           <input data-i-name="${idx}" type="text" value="${escapeHtml(item.name)}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-medium">
           <input data-i-amt="${idx}" type="number" value="${item.amount}" class="input-field w-20 px-2 py-1 text-right text-xs font-bold text-navy">
-          <button data-i-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-1">
+          <button data-i-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-0.5 shrink-0">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
           </button>
         </div>
@@ -1413,10 +1434,11 @@
       function bindExpenseGroup(containerId, listKey) {
         const el = document.getElementById(containerId);
         el.innerHTML = state[listKey].map((item, idx) => `
-          <div class="flex items-center gap-1.5 bg-slate-50 p-2 rounded-xl border border-slate-100">
+          <div class="sortable-item flex items-center gap-1 bg-slate-50 p-2 rounded-xl border border-slate-100">
+            ${DRAG_HANDLE_HTML}
             <input data-eg-name="${idx}" type="text" value="${escapeHtml(item.name)}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-medium">
             <input data-eg-amt="${idx}" type="number" value="${item.amount}" class="input-field w-20 px-2 py-1 text-right text-xs font-bold text-rose-700">
-            <button data-eg-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-1">
+            <button data-eg-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-0.5 shrink-0">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
           </div>
@@ -1754,14 +1776,15 @@
         sInterests.push(Math.round(afterInterest));
 
         return `
-          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100 space-y-2">
+          <div class="sortable-item bg-slate-50 rounded-xl p-3 border border-slate-100 space-y-2">
             <div class="flex items-center justify-between gap-1.5">
+              ${DRAG_HANDLE_HTML}
               <select data-s-type="${idx}" class="input-cream px-1.5 py-1 text-[10px] font-bold text-navy">
                 <option value="installment" ${!isDeposit ? 'selected' : ''}>적금</option>
                 <option value="deposit" ${isDeposit ? 'selected' : ''}>예금</option>
               </select>
               <input data-s-name="${idx}" type="text" value="${escapeHtml(s.name)}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-bold text-navy">
-              <button data-s-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-1">
+              <button data-s-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-1 shrink-0">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
               </button>
             </div>
@@ -1900,6 +1923,40 @@
         state.forecast[key] = Number(e.target.value) || 0;
         rEl.value = state.forecast[key];
         onDataChange(false);
+      });
+    }
+
+    function initSortableLists() {
+      if (typeof Sortable === 'undefined') return;
+      const configs = [
+        { id: 'assetList', key: 'assets' },
+        { id: 'debtList', key: 'debts' },
+        { id: 'incomeList', key: 'incomes' },
+        { id: 'fixedExpenseList', key: 'fixedExpenses' },
+        { id: 'variableExpenseList', key: 'variableExpenses' },
+        { id: 'annualExpenseList', key: 'annualExpenses' },
+        { id: 'savingsList', key: 'savings' },
+      ];
+      configs.forEach(({ id, key }) => {
+        const container = document.getElementById(id);
+        if (!container) return;
+        new Sortable(container, {
+          draggable: '.sortable-item',
+          handle: '.drag-handle',
+          animation: 150,
+          ghostClass: 'sortable-ghost',
+          chosenClass: 'sortable-chosen',
+          onEnd(evt) {
+            const oldIdx = evt.oldDraggableIndex ?? evt.oldIndex;
+            const newIdx = evt.newDraggableIndex ?? evt.newIndex;
+            if (oldIdx === newIdx || oldIdx == null || newIdx == null) return;
+            const list = state[key];
+            if (!Array.isArray(list) || oldIdx >= list.length || newIdx >= list.length) return;
+            const [moved] = list.splice(oldIdx, 1);
+            list.splice(newIdx, 0, moved);
+            onDataChange(true);
+          },
+        });
       });
     }
 
@@ -2098,6 +2155,7 @@
 
       // Initial render
       onDataChange(true);
+      initSortableLists();
       autoRecordMonthlySnapshotIfNeeded();
     }
 
