@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -78,7 +79,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-extrabold tracking-tight truncate">모바일 가계 자산관리</h1>
-            <button id="btnVersionInfo" type="button" class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-white/15 hover:bg-white/25 active:scale-95 transition text-slate-100" title="버전 기록 보기">v1.3</button>
+            <button id="btnVersionInfo" type="button" class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-white/15 hover:bg-white/25 active:scale-95 transition text-slate-100" title="버전 기록 보기">v1.1</button>
           </div>
           <p class="text-[10px] text-slate-300">요약 · 자산/부채 · 수입/지출 · 통계 · 예적금</p>
         </div>
@@ -547,11 +548,12 @@
           </button>
           <div id="addSavingForm" class="hidden mt-2.5 pt-2.5 border-t border-slate-100 space-y-2">
             <div class="grid grid-cols-3 gap-2">
-              <select id="newSavType" class="input-cream px-2 py-1.5 text-xs font-semibold">
+              <select id="newSavType" class="input-cream px-1.5 py-1.5 text-xs font-semibold">
                 <option value="installment">적금</option>
+                <option value="perpetual">적금(만기없음)</option>
                 <option value="deposit">예금</option>
               </select>
-              <input id="newSavName" type="text" placeholder="상품명 (예: 주택청약 적금)" class="input-field col-span-2 px-2.5 py-1.5 text-xs font-semibold">
+              <input id="newSavName" type="text" placeholder="상품명 (예: 주택청약종합저축)" class="input-field col-span-2 px-2.5 py-1.5 text-xs font-semibold">
             </div>
             <div class="grid grid-cols-2 gap-2">
               <input id="newSavMonthly" type="number" placeholder="월 저축액 (만원)" class="input-field px-2.5 py-1.5 text-right text-xs font-bold">
@@ -641,26 +643,15 @@
 
   <script>
     const STORAGE_KEY = 'household_asset_mobile_v2';
-    const APP_VERSION = 'v1.3';
+    const APP_VERSION = 'v1.1';
     const VERSION_HISTORY = [
-      {
-        version: 'v1.3',
-        date: '2026-12-28',
-        changes: [
-          '통계 탭의 자산 카테고리별 통계 및 총자산 배지에 전월 대비 증감액을 괄호로 표시',
-        ],
-      },
-      {
-        version: 'v1.2',
-        date: '2026-12-28',
-        changes: [
-          '예적금 탭 및 자산·부채 연동 카드의 누적 금액을 원금 + 이자(세후) 방식으로 상세 표시',
-        ],
-      },
       {
         version: 'v1.1',
         date: '2026-12-28',
         changes: [
+          '예적금 탭: 주택청약 등 만기 없는 상품용 \'적금(만기없음)\' 유형 추가 (시작 연월 기준 매월 자동 누적)',
+          '예적금 탭 및 자산·부채 연동 카드의 누적 금액을 원금 + 이자(세후) 방식으로 상세 표시',
+          '통계 탭: 자산 카테고리별 통계 및 총자산 배지에 전월대비 증감액을 괄호로 표시 (기록 없을 시 0만원)',
           '자산·부채, 수입·지출, 예적금 목록 드래그 앤 드롭 순서 변경 기능 추가 (모바일 터치·PC 마우스 지원)',
         ],
       },
@@ -906,31 +897,26 @@
       const curM = now.getMonth() + 1;
       if (!Array.isArray(state.savings)) return [];
       return state.savings.map(s => {
-        const type = s.type === 'deposit' ? 'deposit' : 'installment';
+        const type = s.type === 'deposit' ? 'deposit' : (s.type === 'perpetual' ? 'perpetual' : 'installment');
+        const isDeposit = type === 'deposit';
+        const isPerpetual = type === 'perpetual';
         const m = Math.max(0, Number(s.monthly) || 0);
         const r = Math.max(0, Number(s.rate) || 0) / 100;
-        const n = Math.max(0, Number(s.months) || 0);
+        const n = isPerpetual ? 0 : Math.max(0, Number(s.months) || 0);
         const taxRate = taxRateMap[s.taxType] ?? 0.154;
 
-        // 만기 기준 계산
-        const principal = type === 'deposit' ? m : (m * n);
-        const preInterest = type === 'deposit'
-          ? (m * r * n / 12)
-          : (m * r * n * (n + 1) / 24);
-        const afterInterest = preInterest * (1 - taxRate);
-        const maturity = Math.round(principal + afterInterest);
-
-        // 시작월(startYM) 기준 경과 개월 및 누적 금액 계산
-        let elapsed = n;
+        // 시작월(startYM) 기준 경과 개월 계산
+        let elapsed = isPerpetual ? 0 : n;
         if (s.startYM && typeof s.startYM === 'string' && s.startYM.includes('-')) {
           const [sy, sm] = s.startYM.split('-').map(Number);
           if (sy && sm) {
             const diff = (curY - sy) * 12 + (curM - sm) + 1;
-            elapsed = Math.max(0, Math.min(n, diff));
+            elapsed = isPerpetual ? Math.max(0, diff) : Math.max(0, Math.min(n, diff));
           }
         }
-        const accPrincipal = type === 'deposit' ? (elapsed > 0 ? m : 0) : (m * elapsed);
-        const accPreInterest = type === 'deposit'
+
+        const accPrincipal = isDeposit ? (elapsed > 0 ? m : 0) : (m * elapsed);
+        const accPreInterest = isDeposit
           ? (m * r * elapsed / 12)
           : (m * r * elapsed * (elapsed + 1) / 24);
         const accAfterInterest = accPreInterest * (1 - taxRate);
@@ -938,9 +924,17 @@
         const accAfterInterestRounded = Math.round(accAfterInterest);
         const accumulated = accPrincipalRounded + accAfterInterestRounded;
 
+        // 만기 기준 계산 (만기없음 상품은 현재 누적 금액을 기준으로 유지)
+        const principal = isPerpetual ? accPrincipal : (isDeposit ? m : (m * n));
+        const preInterest = isPerpetual
+          ? accPreInterest
+          : (isDeposit ? (m * r * n / 12) : (m * r * n * (n + 1) / 24));
+        const afterInterest = preInterest * (1 - taxRate);
+        const maturity = isPerpetual ? accumulated : Math.round(principal + afterInterest);
+
         return {
           type,
-          name: s.name || (type === 'deposit' ? '예금' : '적금'),
+          name: s.name || (isDeposit ? '예금' : '적금'),
           monthly: m,
           months: n,
           startYM: s.startYM || '',
@@ -997,15 +991,28 @@
 
       if (Array.isArray(state.savings)) {
         state.savings.forEach(s => {
-          const type = s.type === 'deposit' ? 'deposit' : 'installment';
+          const type = s.type === 'deposit' ? 'deposit' : (s.type === 'perpetual' ? 'perpetual' : 'installment');
           const m = Number(s.monthly) || 0;
           const r = (Number(s.rate) || 0) / 100;
+          const taxRate = taxRateMap[s.taxType] ?? 0.154;
+          if (m <= 0) return;
+
+          if (type === 'perpetual') {
+            const annualPreInterest = m * r * 12 * 13 / 24;
+            const annualAfterInterest = annualPreInterest * (1 - taxRate);
+            totalSavingsAfterInterest += annualAfterInterest * 10;
+            for (let y = 1; y <= 10; y++) {
+              yearlySavingInterest[y] += annualAfterInterest;
+            }
+            return;
+          }
+
           const n = Math.max(0, Number(s.months) || 0);
-          if (m <= 0 || n <= 0) return;
+          if (n <= 0) return;
           const preInterest = type === 'deposit'
             ? (m * r * n / 12)
             : (m * r * n * (n + 1) / 24);
-          const tax = preInterest * (taxRateMap[s.taxType] ?? 0.154);
+          const tax = preInterest * taxRate;
           const afterInterest = preInterest - tax;
           totalSavingsAfterInterest += afterInterest;
 
@@ -1348,7 +1355,10 @@
       if (Array.isArray(calc.savingsItems) && calc.savingsItems.length > 0) {
         const linkedHtml = calc.savingsItems.map(item => {
           const isDeposit = item.type === 'deposit';
+          const isPerpetual = item.type === 'perpetual';
           const badgeText = isDeposit ? '예금연동' : '적금연동';
+          const rightMeta = isPerpetual ? '만기 없음' : `만기 ${fmtWonFromMan(item.maturity)}`;
+          const elapsedMeta = isPerpetual ? `${item.elapsed}개월 경과` : `${item.elapsed}/${item.months}개월 경과`;
           return `
             <div class="bg-emerald-50/60 p-2.5 rounded-xl border border-emerald-200/70 space-y-1">
               <div class="flex items-center justify-between gap-2">
@@ -1360,10 +1370,10 @@
               </div>
               <div class="flex items-center justify-between gap-2 text-[10px]">
                 <span class="font-medium text-emerald-700/85">원금 ${fmtWonFromMan(item.accPrincipal)} + 이자 ${fmtWonFromMan(item.accAfterInterest)}</span>
-                <span class="text-slate-500 shrink-0">만기 ${fmtWonFromMan(item.maturity)}</span>
+                <span class="text-slate-500 shrink-0">${rightMeta}</span>
               </div>
               <div class="text-[10px] text-slate-400">
-                ${item.startYM ? `${item.startYM} 시작 · ` : ''}${item.elapsed}/${item.months}개월 경과
+                ${item.startYM ? `${item.startYM} 시작 · ` : ''}${elapsedMeta}
               </div>
             </div>
           `;
@@ -1705,21 +1715,21 @@
       const curM = now.getMonth() + 1;
 
       state.savings.forEach((s, idx) => {
-        const isDeposit = s.type === 'deposit';
+        const type = s.type === 'deposit' ? 'deposit' : (s.type === 'perpetual' ? 'perpetual' : 'installment');
+        const isDeposit = type === 'deposit';
+        const isPerpetual = type === 'perpetual';
         const m = Math.max(0, Number(s.monthly) || 0);
         const r = Math.max(0, Number(s.rate) || 0) / 100;
-        const n = Math.max(0, Number(s.months) || 0);
+        const n = isPerpetual ? 0 : Math.max(0, Number(s.months) || 0);
         const taxRate = taxRateMap[s.taxType] ?? 0.154;
-        const principal = isDeposit ? m : (m * n);
-        const preInterest = isDeposit ? (m * r * n / 12) : (m * r * n * (n + 1) / 24);
-        const afterInterest = preInterest * (1 - taxRate);
-        const maturity = principal + afterInterest;
-        totalMaturity += maturity;
 
-        let elapsed = n;
+        let elapsed = isPerpetual ? 0 : n;
         if (s.startYM && typeof s.startYM === 'string' && s.startYM.includes('-')) {
           const [sy, sm] = s.startYM.split('-').map(Number);
-          if (sy && sm) elapsed = Math.max(0, Math.min(n, (curY - sy) * 12 + (curM - sm) + 1));
+          if (sy && sm) {
+            const diff = (curY - sy) * 12 + (curM - sm) + 1;
+            elapsed = isPerpetual ? Math.max(0, diff) : Math.max(0, Math.min(n, diff));
+          }
         }
         const accPrincipal = isDeposit ? (elapsed > 0 ? m : 0) : (m * elapsed);
         const accAfterInterest = (isDeposit ? (m * r * elapsed / 12) : (m * r * elapsed * (elapsed + 1) / 24)) * (1 - taxRate);
@@ -1727,16 +1737,24 @@
         const accAfterInterestRounded = Math.round(accAfterInterest);
         const accumulated = accPrincipalRounded + accAfterInterestRounded;
 
+        const principal = isPerpetual ? accPrincipal : (isDeposit ? m : (m * n));
+        const preInterest = isPerpetual
+          ? (m * r * elapsed * (elapsed + 1) / 24)
+          : (isDeposit ? (m * r * n / 12) : (m * r * n * (n + 1) / 24));
+        const afterInterest = preInterest * (1 - taxRate);
+        const maturity = isPerpetual ? accumulated : (principal + afterInterest);
+        totalMaturity += maturity;
+
         const accLabelEl = document.querySelector(`[data-s-acc-label="${idx}"]`);
         const accValEl = document.querySelector(`[data-s-acc-val="${idx}"]`);
         const accBreakEl = document.querySelector(`[data-s-acc-breakdown="${idx}"]`);
         const intValEl = document.querySelector(`[data-s-int-val="${idx}"]`);
         const matValEl = document.querySelector(`[data-s-mat-val="${idx}"]`);
-        if (accLabelEl) accLabelEl.textContent = `현재 누적 (${elapsed}/${n}개월)`;
+        if (accLabelEl) accLabelEl.textContent = isPerpetual ? `현재 누적 (${elapsed}개월 경과)` : `현재 누적 (${elapsed}/${n}개월)`;
         if (accValEl) accValEl.textContent = fmtWonFromMan(accumulated);
         if (accBreakEl) accBreakEl.textContent = `원금 ${fmtWonFromMan(accPrincipalRounded)} + 이자 ${fmtWonFromMan(accAfterInterestRounded)}`;
-        if (intValEl) intValEl.textContent = `세후이자 +${fmtWonFromMan(afterInterest)} · `;
-        if (matValEl) matValEl.textContent = `만기 ${fmtWonFromMan(maturity)}`;
+        if (intValEl) intValEl.textContent = isPerpetual ? `누적이자 +${fmtWonFromMan(accAfterInterestRounded)} · ` : `세후이자 +${fmtWonFromMan(afterInterest)} · `;
+        if (matValEl) matValEl.textContent = isPerpetual ? '만기 없음' : `만기 ${fmtWonFromMan(maturity)}`;
 
         sLabels.push(s.name || (isDeposit ? '예금' : '적금'));
         sPrincipals.push(Math.round(principal));
@@ -1786,27 +1804,21 @@
       const curM = now.getMonth() + 1;
 
       el.innerHTML = state.savings.map((s, idx) => {
-        const type = s.type === 'deposit' ? 'deposit' : 'installment';
+        const type = s.type === 'deposit' ? 'deposit' : (s.type === 'perpetual' ? 'perpetual' : 'installment');
         const isDeposit = type === 'deposit';
+        const isPerpetual = type === 'perpetual';
         const m = Math.max(0, Number(s.monthly) || 0);
         const r = Math.max(0, Number(s.rate) || 0) / 100;
-        const n = Math.max(0, Number(s.months) || 0);
+        const n = isPerpetual ? 0 : Math.max(0, Number(s.months) || 0);
         const taxRate = taxRateMap[s.taxType] ?? 0.154;
-        const principal = isDeposit ? m : (m * n);
-        const preInterest = isDeposit
-          ? (m * r * n / 12)
-          : (m * r * n * (n + 1) / 24);
-        const tax = preInterest * taxRate;
-        const afterInterest = preInterest - tax;
-        const maturity = principal + afterInterest;
-        totalMaturity += maturity;
 
         // 시작월 기준 현재 누적 금액 계산
-        let elapsed = n;
+        let elapsed = isPerpetual ? 0 : n;
         if (s.startYM && typeof s.startYM === 'string' && s.startYM.includes('-')) {
           const [sy, sm] = s.startYM.split('-').map(Number);
           if (sy && sm) {
-            elapsed = Math.max(0, Math.min(n, (curY - sy) * 12 + (curM - sm) + 1));
+            const diff = (curY - sy) * 12 + (curM - sm) + 1;
+            elapsed = isPerpetual ? Math.max(0, diff) : Math.max(0, Math.min(n, diff));
           }
         }
         const accPrincipal = isDeposit ? (elapsed > 0 ? m : 0) : (m * elapsed);
@@ -1817,6 +1829,15 @@
         const accAfterInterestRounded = Math.round(accAfterInterest);
         const accumulated = accPrincipalRounded + accAfterInterestRounded;
 
+        const principal = isPerpetual ? accPrincipal : (isDeposit ? m : (m * n));
+        const preInterest = isPerpetual
+          ? (m * r * elapsed * (elapsed + 1) / 24)
+          : (isDeposit ? (m * r * n / 12) : (m * r * n * (n + 1) / 24));
+        const tax = preInterest * taxRate;
+        const afterInterest = preInterest - tax;
+        const maturity = isPerpetual ? accumulated : (principal + afterInterest);
+        totalMaturity += maturity;
+
         sLabels.push(s.name);
         sPrincipals.push(Math.round(principal));
         sInterests.push(Math.round(afterInterest));
@@ -1826,7 +1847,8 @@
             <div class="flex items-center justify-between gap-1.5">
               ${DRAG_HANDLE_HTML}
               <select data-s-type="${idx}" class="input-cream px-1.5 py-1 text-[10px] font-bold text-navy">
-                <option value="installment" ${!isDeposit ? 'selected' : ''}>적금</option>
+                <option value="installment" ${type === 'installment' ? 'selected' : ''}>적금</option>
+                <option value="perpetual" ${isPerpetual ? 'selected' : ''}>적금(만기없음)</option>
                 <option value="deposit" ${isDeposit ? 'selected' : ''}>예금</option>
               </select>
               <input data-s-name="${idx}" type="text" value="${escapeHtml(s.name)}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-bold text-navy">
@@ -1840,7 +1862,7 @@
                 <input data-s-startym="${idx}" type="month" value="${s.startYM || ''}" class="input-cream w-full px-2 py-1 text-xs font-semibold">
               </div>
               <div>
-                <p data-s-acc-label="${idx}" class="text-[10px] text-slate-400">현재 누적 (${elapsed}/${n}개월)</p>
+                <p data-s-acc-label="${idx}" class="text-[10px] text-slate-400">${isPerpetual ? `현재 누적 (${elapsed}개월 경과)` : `현재 누적 (${elapsed}/${n}개월)`}</p>
                 <div class="w-full px-2 py-1 text-right bg-emerald-50 rounded-lg border border-emerald-200/70">
                   <div data-s-acc-val="${idx}" class="text-xs font-bold text-emerald-700 leading-tight">${fmtWonFromMan(accumulated)}</div>
                   <div data-s-acc-breakdown="${idx}" class="text-[9px] text-emerald-700/80 leading-tight mt-0.5">원금 ${fmtWonFromMan(accPrincipalRounded)} + 이자 ${fmtWonFromMan(accAfterInterestRounded)}</div>
@@ -1858,7 +1880,10 @@
               </div>
               <div>
                 <p class="text-[10px] text-slate-400">기간(개월)</p>
-                <input data-s-months="${idx}" type="number" min="0" value="${s.months}" class="input-field w-full px-2 py-1 text-right text-xs font-bold">
+                ${isPerpetual
+                  ? `<div class="w-full px-2 py-1 text-center text-xs font-semibold text-slate-400 bg-slate-100 rounded-xl border border-slate-200">무기한</div>`
+                  : `<input data-s-months="${idx}" type="number" min="0" value="${s.months}" class="input-field w-full px-2 py-1 text-right text-xs font-bold">`
+                }
               </div>
             </div>
             <div class="flex items-center justify-between pt-1 border-t border-slate-200/70">
@@ -1866,8 +1891,8 @@
                 ${Object.entries(taxLabelMap).map(([k, lbl]) => `<option value="${k}" ${s.taxType === k ? 'selected' : ''}>${lbl}</option>`).join('')}
               </select>
               <div class="text-right">
-                <span data-s-int-val="${idx}" class="text-[10px] text-slate-500">세후이자 +${fmtWonFromMan(afterInterest)} · </span>
-                <span data-s-mat-val="${idx}" class="text-xs font-bold text-emerald-700">만기 ${fmtWonFromMan(maturity)}</span>
+                <span data-s-int-val="${idx}" class="text-[10px] text-slate-500">${isPerpetual ? `누적이자 +${fmtWonFromMan(accAfterInterestRounded)} · ` : `세후이자 +${fmtWonFromMan(afterInterest)} · `}</span>
+                <span data-s-mat-val="${idx}" class="text-xs font-bold text-emerald-700">${isPerpetual ? '만기 없음' : `만기 ${fmtWonFromMan(maturity)}`}</span>
               </div>
             </div>
           </div>
@@ -2136,17 +2161,31 @@
       });
       const newSavTypeEl = document.getElementById('newSavType');
       const newSavMonthlyEl = document.getElementById('newSavMonthly');
+      const newSavMonthsEl = document.getElementById('newSavMonths');
       if (newSavTypeEl && newSavMonthlyEl) {
         newSavTypeEl.addEventListener('change', (e) => {
-          newSavMonthlyEl.placeholder = e.target.value === 'deposit' ? '예치금 (만원)' : '월 저축액 (만원)';
+          const val = e.target.value;
+          newSavMonthlyEl.placeholder = val === 'deposit' ? '예치금 (만원)' : '월 저축액 (만원)';
+          if (newSavMonthsEl) {
+            if (val === 'perpetual') {
+              newSavMonthsEl.value = '';
+              newSavMonthsEl.placeholder = '무기한';
+              newSavMonthsEl.disabled = true;
+              newSavMonthsEl.classList.add('opacity-50');
+            } else {
+              newSavMonthsEl.placeholder = '기간(개월)';
+              newSavMonthsEl.disabled = false;
+              newSavMonthsEl.classList.remove('opacity-50');
+            }
+          }
         });
       }
       document.getElementById('btnSubmitAddSaving').addEventListener('click', () => {
         const type = document.getElementById('newSavType').value;
-        const name = document.getElementById('newSavName').value.trim() || (type === 'deposit' ? '새 예금' : '새 적금');
+        const name = document.getElementById('newSavName').value.trim() || (type === 'deposit' ? '새 예금' : (type === 'perpetual' ? '주택청약' : '새 적금'));
         const monthly = Number(document.getElementById('newSavMonthly').value) || 0;
         const rate = Number(document.getElementById('newSavRate').value) || 0;
-        const months = Number(document.getElementById('newSavMonths').value) || 12;
+        const months = type === 'perpetual' ? 0 : (Number(document.getElementById('newSavMonths').value) || 12);
         const startYM = document.getElementById('newSavStartYM').value || getCurrentYM();
         const taxType = document.getElementById('newSavTax').value;
         state.savings.push({ id: 's' + Date.now(), type, name, monthly, rate, months, startYM, taxType });
