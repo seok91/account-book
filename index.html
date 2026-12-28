@@ -249,7 +249,7 @@
           <div class="flex items-center justify-between mb-2">
             <div>
               <h2 class="text-sm font-bold text-navy">자산 현황</h2>
-              <p class="text-[11px] text-slate-400">단위: 만원 · 자동납입 설정 시 월별 누적</p>
+              <p class="text-[11px] text-slate-400">단위: 만원</p>
             </div>
             <div class="flex items-center gap-1.5">
               <button id="btnRecordSnapshotAssets" type="button" class="text-[10px] font-bold bg-sky-50 hover:bg-sky-100 text-sky-700 px-2 py-1 rounded-lg border border-sky-200 transition">
@@ -274,10 +274,9 @@
               </select>
               <input id="newAssetName" type="text" placeholder="항목명" class="input-field col-span-2 px-2.5 py-1.5 text-xs font-semibold">
             </div>
-            <div class="grid grid-cols-3 gap-2">
-              <input id="newAssetAmount" type="number" placeholder="기준 금액(만)" class="input-field px-2.5 py-1.5 text-right text-xs font-bold text-navy">
-              <input id="newAssetMonthlyAuto" type="number" placeholder="월 자동납입(만)" class="input-cream px-2.5 py-1.5 text-right text-xs font-bold text-emerald-700">
-              <button id="btnSubmitAddAsset" type="button" class="px-3 py-1.5 rounded-xl bg-navy text-white text-xs font-semibold">추가</button>
+            <div class="flex gap-2">
+              <input id="newAssetAmount" type="number" placeholder="금액 (만원)" class="input-field flex-1 px-2.5 py-1.5 text-right text-xs font-bold text-navy">
+              <button id="btnSubmitAddAsset" type="button" class="px-4 py-1.5 rounded-xl bg-navy text-white text-xs font-semibold">추가</button>
             </div>
           </div>
         </div>
@@ -498,12 +497,13 @@
               <input id="newSavMonthly" type="number" placeholder="월 저축액 (만원)" class="input-field px-2.5 py-1.5 text-right text-xs font-bold">
               <input id="newSavRate" type="number" step="0.1" placeholder="연 금리 (%)" class="input-cream px-2.5 py-1.5 text-right text-xs font-bold">
             </div>
-            <div class="grid grid-cols-2 gap-2">
-              <input id="newSavMonths" type="number" placeholder="기간 (개월)" class="input-field px-2.5 py-1.5 text-right text-xs font-bold">
-              <select id="newSavTax" class="input-cream px-2 py-1.5 text-xs font-semibold">
-                <option value="normal">일반과세 (15.4%)</option>
-                <option value="prefer">세금우대 (9.5%)</option>
-                <option value="exempt">비과세 (0%)</option>
+            <div class="grid grid-cols-3 gap-2">
+              <input id="newSavStartYM" type="month" title="시작 연월" class="input-field px-1.5 py-1.5 text-xs font-semibold">
+              <input id="newSavMonths" type="number" placeholder="기간(개월)" class="input-field px-2 py-1.5 text-right text-xs font-bold">
+              <select id="newSavTax" class="input-cream px-1.5 py-1.5 text-xs font-semibold">
+                <option value="normal">일반(15.4%)</option>
+                <option value="prefer">우대(9.5%)</option>
+                <option value="exempt">비과세(0%)</option>
               </select>
             </div>
             <button id="btnSubmitAddSaving" type="button" class="w-full py-2 rounded-xl bg-navy text-white text-xs font-semibold">적금 추가</button>
@@ -721,14 +721,7 @@
     }
 
     function getEffectiveAssetAmount(asset) {
-      const base = Number(asset.amount) || 0;
-      const monthlyAuto = Number(asset.monthlyAuto) || 0;
-      if (monthlyAuto <= 0 || !asset.autoStartYM) return base;
-      const now = new Date();
-      const [sy, sm] = String(asset.autoStartYM).split('-').map(Number);
-      if (!sy || !sm) return base;
-      const monthsPassed = Math.max(0, (now.getFullYear() - sy) * 12 + (now.getMonth() + 1 - sm));
-      return base + monthlyAuto * monthsPassed;
+      return Number(asset.amount) || 0;
     }
 
     function getCurrentYM() {
@@ -744,10 +737,10 @@
       const entry = {
         ym,
         assets: Math.round(calc.totalAssets),
-        debts: Math.round(calc.totalDebts),
+        debt: Math.round(calc.totalDebts),
         netWorth: Math.round(calc.netWorth),
         monthlySavings: Math.round(calc.monthlySavings),
-        recordedAt: Date.now()
+        recordedAt: Date.now(),
       };
       const existingIdx = state.snapshots.findIndex(s => s.ym === ym);
       if (existingIdx >= 0) {
@@ -757,18 +750,72 @@
       }
       state.snapshots.sort((a, b) => a.ym.localeCompare(b.ym));
       onDataChange(false);
-      showToast(`${ym} 자산 스냅샷을 기록했습니다.`);
+      showToast(`${ym} 자산 기록이 저장되었습니다.`);
+    }
+
+    // 적금 탭의 각 상품을 자산 현황에 자동 연동하기 위한 계산 헬퍼 (시작월 기준 누적 금액 반영)
+    function getSavingsAssetItems() {
+      const taxRateMap = { normal: 0.154, prefer: 0.095, exempt: 0 };
+      const now = new Date();
+      const curY = now.getFullYear();
+      const curM = now.getMonth() + 1;
+      if (!Array.isArray(state.savings)) return [];
+      return state.savings.map(s => {
+        const m = Number(s.monthly) || 0;
+        const r = (Number(s.rate) || 0) / 100;
+        const n = Math.max(0, Number(s.months) || 0);
+        const taxRate = taxRateMap[s.taxType] ?? 0.154;
+
+        // 만기 기준 계산
+        const principal = m * n;
+        const preInterest = m * r * n * (n + 1) / 24;
+        const afterInterest = preInterest * (1 - taxRate);
+        const maturity = Math.round(principal + afterInterest);
+
+        // 시작월(startYM) 기준 경과 개월 및 누적 금액 계산
+        let elapsed = n;
+        if (s.startYM && typeof s.startYM === 'string' && s.startYM.includes('-')) {
+          const [sy, sm] = s.startYM.split('-').map(Number);
+          if (sy && sm) {
+            const diff = (curY - sy) * 12 + (curM - sm) + 1; // 시작월 포함 1회차 납입
+            elapsed = Math.max(0, Math.min(n, diff));
+          }
+        }
+        const accPrincipal = m * elapsed;
+        const accPreInterest = m * r * elapsed * (elapsed + 1) / 24;
+        const accAfterInterest = accPreInterest * (1 - taxRate);
+        const accumulated = Math.round(accPrincipal + accAfterInterest);
+
+        return {
+          name: s.name || '적금',
+          monthly: m,
+          months: n,
+          startYM: s.startYM || '',
+          elapsed,
+          accumulated,
+          accPrincipal: Math.round(accPrincipal),
+          accAfterInterest: Math.round(accAfterInterest),
+          maturity,
+          afterInterest: Math.round(afterInterest),
+        };
+      });
     }
 
     function calculateAll() {
       const categoryTotals = {};
       ASSET_CATEGORIES.forEach(c => { categoryTotals[c] = 0; });
-      const totalAssets = state.assets.reduce((sum, a) => {
+      let totalAssets = state.assets.reduce((sum, a) => {
         const amt = getEffectiveAssetAmount(a);
         if (categoryTotals[a.category] !== undefined) categoryTotals[a.category] += amt;
         else categoryTotals['기타자산'] += amt;
         return sum + amt;
       }, 0);
+
+      // 적금 탭의 상품을 '예적금' 자산 및 총자산에 자동 합산 (현재 기준 누적 금액 반영)
+      const savingsItems = getSavingsAssetItems();
+      const savingsTotal = savingsItems.reduce((sum, item) => sum + item.accumulated, 0);
+      categoryTotals['예적금'] += savingsTotal;
+      totalAssets += savingsTotal;
 
       const totalDebts = state.debts.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
       const weightedRate = totalDebts > 0
@@ -869,6 +916,7 @@
         monthlySavings,
         savingsRate,
         totalSavingsAfterInterest,
+        savingsItems,
         forecastRows,
       };
     }
@@ -1097,39 +1145,20 @@
       document.getElementById('debtWeightedRate').textContent = `가중평균금리: ${calc.weightedRate.toFixed(2)}%`;
 
       const aEl = document.getElementById('assetList');
-      aEl.innerHTML = state.assets.map((a, idx) => {
-        const effAmt = getEffectiveAssetAmount(a);
-        const pct = calc.totalAssets > 0 ? Math.min(100, (effAmt / calc.totalAssets) * 100) : 0;
-        const autoVal = Number(a.monthlyAuto) || 0;
-        const diffAuto = effAmt - (Number(a.amount) || 0);
-        return `
-        <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100 space-y-1.5">
-          <div class="flex items-center gap-1.5">
-            <select data-a-cat="${idx}" class="input-cream px-1.5 py-1 text-[10px] font-semibold text-slate-700 w-[68px]">
-              ${ASSET_CATEGORIES.map(c => `<option value="${c}" ${a.category === c ? 'selected' : ''}>${c}</option>`).join('')}
-            </select>
-            <input data-a-name="${idx}" type="text" value="${a.name}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-medium text-slate-800">
-            <input data-a-amt="${idx}" type="number" value="${a.amount}" class="input-field w-20 px-2 py-1 text-right text-xs font-bold text-navy" title="기준 금액(만원)">
-            <button data-a-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-1">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-            </button>
-          </div>
-          <!-- 2번: 월 자동납입 누적 & 3번: 자산별 비중(%) 가로 막대 -->
-          <div class="flex items-center justify-between gap-2 text-[10px] text-slate-500">
-            <div class="flex items-center gap-1">
-              <span>월 자동납입</span>
-              <input data-a-auto="${idx}" type="number" value="${autoVal}" placeholder="0" class="input-cream w-14 px-1.5 py-0.5 text-right text-[10px] font-bold text-emerald-700">
-              <span>만</span>
-              ${diffAuto > 0 ? `<span class="text-emerald-600 font-semibold">(누적 +${diffAuto.toLocaleString()}만)</span>` : ''}
-            </div>
-            <span class="font-bold text-navy shrink-0">${pct.toFixed(1)}%</span>
-          </div>
-          <div class="w-full bg-slate-200/80 rounded-full h-1.5 overflow-hidden">
-            <div class="bg-navy h-1.5 rounded-full transition-all duration-300" style="width:${pct}%"></div>
-          </div>
+      const manualAssetsHtml = state.assets.map((a, idx) => `
+        <div class="flex items-center gap-1.5 bg-slate-50 p-2 rounded-xl border border-slate-100">
+          <select data-a-cat="${idx}" class="input-cream px-1.5 py-1 text-[10px] font-semibold text-slate-700 w-[68px]">
+            ${ASSET_CATEGORIES.map(c => `<option value="${c}" ${a.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+          </select>
+          <input data-a-name="${idx}" type="text" value="${a.name}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-medium text-slate-800">
+          <input data-a-amt="${idx}" type="number" value="${a.amount}" class="input-field w-20 px-2 py-1 text-right text-xs font-bold text-navy" title="금액(만원)">
+          <button data-a-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
         </div>
-      `;
-      }).join('');
+      `).join('');
+
+      aEl.innerHTML = manualAssetsHtml;
 
       aEl.querySelectorAll('[data-a-cat]').forEach(el => el.addEventListener('change', (e) => {
         state.assets[Number(e.target.dataset.aCat)].category = e.target.value;
@@ -1143,19 +1172,32 @@
         state.assets[Number(e.target.dataset.aAmt)].amount = Number(e.target.value) || 0;
         onDataChange(false);
       }));
-      aEl.querySelectorAll('[data-a-auto]').forEach(el => el.addEventListener('input', (e) => {
-        const idx = Number(e.target.dataset.aAuto);
-        const val = Number(e.target.value) || 0;
-        state.assets[idx].monthlyAuto = val;
-        if (val > 0 && !state.assets[idx].autoStartYM) {
-          state.assets[idx].autoStartYM = getCurrentYM();
-        }
-        onDataChange(false);
-      }));
       aEl.querySelectorAll('[data-a-del]').forEach(el => el.addEventListener('click', (e) => {
         state.assets.splice(Number(e.currentTarget.dataset.aDel), 1);
         onDataChange(true);
       }));
+
+      // 적금 탭 자동 연동 항목 렌더링 (시작월 기준 누적 금액 표시, 수정/삭제는 적금 탭에서 수행)
+      if (Array.isArray(calc.savingsItems) && calc.savingsItems.length > 0) {
+        const linkedHtml = calc.savingsItems.map(item => {
+          return `
+            <div class="bg-emerald-50/60 p-2.5 rounded-xl border border-emerald-200/70 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-600 text-white">적금연동</span>
+                  <span class="text-xs font-bold text-slate-800 truncate">${item.name}</span>
+                </div>
+                <span class="text-xs font-bold text-emerald-700 shrink-0">${fmtWonFromMan(item.accumulated)}</span>
+              </div>
+              <div class="flex items-center justify-between text-[10px] text-slate-500">
+                <span>${item.startYM ? `${item.startYM} 시작 · ` : ''}${item.elapsed}/${item.months}회차 누적</span>
+                <span>만기 ${fmtWonFromMan(item.maturity)}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+        aEl.insertAdjacentHTML('beforeend', linkedHtml);
+      }
 
       const dEl = document.getElementById('debtList');
       dEl.innerHTML = state.debts.map((d, idx) => `
@@ -1341,16 +1383,33 @@
       const sInterests = [];
 
       const el = document.getElementById('savingsList');
+      const now = new Date();
+      const curY = now.getFullYear();
+      const curM = now.getMonth() + 1;
+
       el.innerHTML = state.savings.map((s, idx) => {
         const m = Number(s.monthly) || 0;
         const r = (Number(s.rate) || 0) / 100;
         const n = Number(s.months) || 0;
+        const taxRate = taxRateMap[s.taxType] ?? 0.154;
         const principal = m * n;
         const preInterest = m * r * n * (n + 1) / 24;
-        const tax = preInterest * (taxRateMap[s.taxType] ?? 0.154);
+        const tax = preInterest * taxRate;
         const afterInterest = preInterest - tax;
         const maturity = principal + afterInterest;
         totalMaturity += maturity;
+
+        // 시작월 기준 현재 누적 금액 계산
+        let elapsed = n;
+        if (s.startYM && typeof s.startYM === 'string' && s.startYM.includes('-')) {
+          const [sy, sm] = s.startYM.split('-').map(Number);
+          if (sy && sm) {
+            elapsed = Math.max(0, Math.min(n, (curY - sy) * 12 + (curM - sm) + 1));
+          }
+        }
+        const accPrincipal = m * elapsed;
+        const accAfterInterest = (m * r * elapsed * (elapsed + 1) / 24) * (1 - taxRate);
+        const accumulated = Math.round(accPrincipal + accAfterInterest);
 
         sLabels.push(s.name);
         sPrincipals.push(Math.round(principal));
@@ -1363,6 +1422,16 @@
               <button data-s-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-1">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
               </button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <div>
+                <p class="text-[10px] text-slate-400">시작 연월</p>
+                <input data-s-startym="${idx}" type="month" value="${s.startYM || ''}" class="input-cream w-full px-2 py-1 text-xs font-semibold">
+              </div>
+              <div>
+                <p class="text-[10px] text-slate-400">현재 누적 (${elapsed}/${n}개월)</p>
+                <div class="w-full px-2 py-1 text-right text-xs font-bold text-emerald-700 bg-emerald-50 rounded-lg border border-emerald-200/70">${fmtWonFromMan(accumulated)}</div>
+              </div>
             </div>
             <div class="grid grid-cols-3 gap-1.5">
               <div>
@@ -1384,7 +1453,7 @@
               </select>
               <div class="text-right">
                 <span class="text-[10px] text-slate-500">세후이자 +${fmtWonFromMan(afterInterest)} · </span>
-                <span class="text-xs font-bold text-emerald-700">${fmtWonFromMan(maturity)}</span>
+                <span class="text-xs font-bold text-emerald-700">만기 ${fmtWonFromMan(maturity)}</span>
               </div>
             </div>
           </div>
@@ -1397,24 +1466,8 @@
         state.savings[Number(e.target.dataset.sName)].name = e.target.value;
         onDataChange(false);
       }));
-      el.querySelectorAll('[data-s-monthly]').forEach(inp => inp.addEventListener('input', (e) => {
-        state.savings[Number(e.target.dataset.sMonthly)].monthly = Number(e.target.value) || 0;
-        onDataChange(false);
-      }));
-      el.querySelectorAll('[data-s-rate]').forEach(inp => inp.addEventListener('input', (e) => {
-        state.savings[Number(e.target.dataset.sRate)].rate = Number(e.target.value) || 0;
-        onDataChange(false);
-      }));
-      el.querySelectorAll('[data-s-months]').forEach(inp => inp.addEventListener('input', (e) => {
-        state.savings[Number(e.target.dataset.sMonths)].months = Number(e.target.value) || 0;
-        onDataChange(false);
-      }));
-      el.querySelectorAll('[data-s-tax]').forEach(inp => inp.addEventListener('change', (e) => {
-        state.savings[Number(e.target.dataset.sTax)].taxType = e.target.value;
-        onDataChange(false);
-      }));
-      el.querySelectorAll('[data-s-del]').forEach(btn => btn.addEventListener('click', (e) => {
-        state.savings.splice(Number(e.currentTarget.dataset.sDel), 1);
+      el.querySelectorAll('[data-s-startym]').forEach(inp => inp.addEventListener('change', (e) => {
+        state.savings[Number(e.target.dataset.sStartym)].startYM = e.target.value;
         onDataChange(true);
       }));
 
@@ -1527,23 +1580,18 @@
         const category = document.getElementById('newAssetCat').value;
         const name = document.getElementById('newAssetName').value.trim() || '새 자산';
         const amount = Number(document.getElementById('newAssetAmount').value) || 0;
-        const monthlyAuto = Number(document.getElementById('newAssetMonthlyAuto').value) || 0;
         state.assets.push({
           id: 'a' + Date.now(),
           category,
           name,
-          amount,
-          monthlyAuto,
-          autoStartYM: monthlyAuto > 0 ? getCurrentYM() : null
+          amount
         });
         document.getElementById('newAssetName').value = '';
         document.getElementById('newAssetAmount').value = '';
-        document.getElementById('newAssetMonthlyAuto').value = '';
         document.getElementById('addAssetForm').classList.add('hidden');
         onDataChange(true);
         showToast('자산 항목을 추가했습니다.');
       });
-
       // 1번: 월별 스냅샷 기록 버튼
       document.getElementById('btnRecordSnapshotSummary').addEventListener('click', recordMonthlySnapshot);
       document.getElementById('btnRecordSnapshotAssets').addEventListener('click', recordMonthlySnapshot);
@@ -1607,12 +1655,14 @@
         const monthly = Number(document.getElementById('newSavMonthly').value) || 0;
         const rate = Number(document.getElementById('newSavRate').value) || 0;
         const months = Number(document.getElementById('newSavMonths').value) || 12;
+        const startYM = document.getElementById('newSavStartYM').value || getCurrentYM();
         const taxType = document.getElementById('newSavTax').value;
-        state.savings.push({ id: 's' + Date.now(), name, monthly, rate, months, taxType });
+        state.savings.push({ id: 's' + Date.now(), name, monthly, rate, months, startYM, taxType });
         document.getElementById('newSavName').value = '';
         document.getElementById('newSavMonthly').value = '';
         document.getElementById('newSavRate').value = '';
         document.getElementById('newSavMonths').value = '';
+        document.getElementById('newSavStartYM').value = '';
         document.getElementById('addSavingForm').classList.add('hidden');
         onDataChange(true);
         showToast('적금 상품을 추가했습니다.');
