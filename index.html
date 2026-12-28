@@ -476,7 +476,7 @@
             <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
               <label for="chkIncludeSavings" class="flex items-center gap-2 text-xs font-semibold text-navy cursor-pointer">
                 <input id="chkIncludeSavings" type="checkbox" class="w-4 h-4 accent-navy rounded">
-                <span>적금 탭의 세후 이자 반영</span>
+                <span>예적금 탭의 세후 이자 반영</span>
               </label>
               <span id="forecastSavingsHint" class="text-[10px] text-emerald-700 font-medium"></span>
             </div>
@@ -491,7 +491,7 @@
         </div>
 
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-          <h2 class="text-sm font-bold text-navy mb-2">연간 순자산 증가 요인 (순저축 vs 투자수익 vs 적금이자)</h2>
+          <h2 class="text-sm font-bold text-navy mb-2">연간 순자산 증가 요인 (순저축 vs 투자수익 vs 예적금이자)</h2>
           <div class="h-52 relative">
             <canvas id="forecastBarChart"></canvas>
           </div>
@@ -684,6 +684,15 @@
     let cloudSaveTimer = null;
     let pendingDeleteAction = null;
 
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function requestDelete(label, onConfirm) {
       const modal = document.getElementById('deleteModal');
       const desc = document.getElementById('deleteModalDesc');
@@ -731,6 +740,8 @@
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
       onDataChange(true);
       isRemoteUpdating = false;
+      // 클라우드 데이터 로드 후에도 이번 달 스냅샷이 없으면 자동 기록
+      autoRecordMonthlySnapshotIfNeeded();
     };
 
     window.getAppState = function() { return state; };
@@ -827,8 +838,8 @@
       if (!Array.isArray(state.savings)) return [];
       return state.savings.map(s => {
         const type = s.type === 'deposit' ? 'deposit' : 'installment';
-        const m = Number(s.monthly) || 0;
-        const r = (Number(s.rate) || 0) / 100;
+        const m = Math.max(0, Number(s.monthly) || 0);
+        const r = Math.max(0, Number(s.rate) || 0) / 100;
         const n = Math.max(0, Number(s.months) || 0);
         const taxRate = taxRateMap[s.taxType] ?? 0.154;
 
@@ -849,7 +860,7 @@
             elapsed = Math.max(0, Math.min(n, diff));
           }
         }
-        const accPrincipal = type === 'deposit' ? m : (m * elapsed);
+        const accPrincipal = type === 'deposit' ? (elapsed > 0 ? m : 0) : (m * elapsed);
         const accPreInterest = type === 'deposit'
           ? (m * r * elapsed / 12)
           : (m * r * elapsed * (elapsed + 1) / 24);
@@ -1060,7 +1071,7 @@
             <div class="bg-slate-50 rounded-xl p-3 border border-slate-100 space-y-1.5">
               <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0">
-                  <p class="text-xs font-bold text-slate-800 truncate">${g.name}</p>
+                  <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(g.name)}</p>
                   <p class="text-[10px] text-slate-400">${GOAL_TYPE_LABELS[g.type] || '순자산 기준'}</p>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
@@ -1230,7 +1241,7 @@
           <select data-a-cat="${idx}" class="input-cream px-1.5 py-1 text-[10px] font-semibold text-slate-700 w-[68px]">
             ${ASSET_CATEGORIES.map(c => `<option value="${c}" ${a.category === c ? 'selected' : ''}>${c}</option>`).join('')}
           </select>
-          <input data-a-name="${idx}" type="text" value="${a.name}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-medium text-slate-800">
+          <input data-a-name="${idx}" type="text" value="${escapeHtml(a.name)}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-medium text-slate-800">
           <input data-a-amt="${idx}" type="number" value="${a.amount}" class="input-field w-20 px-2 py-1 text-right text-xs font-bold text-navy" title="금액(만원)">
           <button data-a-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-1">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -1271,7 +1282,7 @@
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-1.5 min-w-0">
                   <span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-600 text-white">${badgeText}</span>
-                  <span class="text-xs font-bold text-slate-800 truncate">${item.name}</span>
+                  <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(item.name)}</span>
                 </div>
                 <span class="text-xs font-bold text-emerald-700 shrink-0">${fmtWonFromMan(item.accumulated)}</span>
               </div>
@@ -1288,7 +1299,7 @@
       const dEl = document.getElementById('debtList');
       dEl.innerHTML = state.debts.map((d, idx) => `
         <div class="flex items-center gap-1.5 bg-rose-50/40 p-2 rounded-xl border border-rose-100">
-          <input data-d-name="${idx}" type="text" value="${d.name}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-medium text-slate-800">
+          <input data-d-name="${idx}" type="text" value="${escapeHtml(d.name)}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-medium text-slate-800">
           <input data-d-amt="${idx}" type="number" value="${d.amount}" class="input-field w-20 px-2 py-1 text-right text-xs font-bold text-rose-700">
           <input data-d-rate="${idx}" type="number" step="0.1" value="${d.rate}" class="input-cream w-14 px-1.5 py-1 text-right text-xs font-bold text-slate-700">
           <span class="text-[10px] text-slate-400">%</span>
@@ -1334,7 +1345,7 @@
             <option value="month" ${item.freq === 'month' ? 'selected' : ''}>월</option>
             <option value="year" ${item.freq === 'year' ? 'selected' : ''}>연</option>
           </select>
-          <input data-i-name="${idx}" type="text" value="${item.name}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-medium">
+          <input data-i-name="${idx}" type="text" value="${escapeHtml(item.name)}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-medium">
           <input data-i-amt="${idx}" type="number" value="${item.amount}" class="input-field w-20 px-2 py-1 text-right text-xs font-bold text-navy">
           <button data-i-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-1">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -1369,7 +1380,7 @@
         const el = document.getElementById(containerId);
         el.innerHTML = state[listKey].map((item, idx) => `
           <div class="flex items-center gap-1.5 bg-slate-50 p-2 rounded-xl border border-slate-100">
-            <input data-eg-name="${idx}" type="text" value="${item.name}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-medium">
+            <input data-eg-name="${idx}" type="text" value="${escapeHtml(item.name)}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-medium">
             <input data-eg-amt="${idx}" type="number" value="${item.amount}" class="input-field w-20 px-2 py-1 text-right text-xs font-bold text-rose-700">
             <button data-eg-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-1">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -1560,7 +1571,7 @@
           datasets: [
             { label: '순저축', data: calc.forecastRows.slice(1).map(r => r.saving), backgroundColor: '#3B82F6' },
             { label: '투자수익', data: calc.forecastRows.slice(1).map(r => r.investGain), backgroundColor: '#10B981' },
-            { label: '적금이자', data: calc.forecastRows.slice(1).map(r => r.savingInterest || 0), backgroundColor: '#F59E0B' },
+            { label: '예적금이자', data: calc.forecastRows.slice(1).map(r => r.savingInterest || 0), backgroundColor: '#F59E0B' },
           ]
         },
         options: {
@@ -1574,14 +1585,90 @@
         }
       });
 
-      document.getElementById('forecastTableBody').innerHTML = calc.forecastRows.map(r => `
-        <tr>
-          <td class="text-left py-1.5 font-semibold text-slate-700">${r.year}</td>
-          <td class="py-1.5">${fmtWonFromMan(r.assets)}</td>
-          <td class="py-1.5 text-rose-600">${fmtWonFromMan(r.debt)}</td>
-          <td class="py-1.5 font-bold text-emerald-700">${fmtWonFromMan(r.netWorth)}</td>
-        </tr>
-      `).join('');
+      const tbody = document.getElementById('forecastTableBody');
+      if (tbody) {
+        tbody.innerHTML = calc.forecastRows.map(r => `
+          <tr>
+            <td class="text-left py-1.5 font-semibold text-slate-700">${r.year}</td>
+            <td class="py-1.5 text-slate-600">${fmtWonFromMan(r.assets)}</td>
+            <td class="py-1.5 text-rose-600">${fmtWonFromMan(r.debt)}</td>
+            <td class="py-1.5 font-bold text-emerald-700">${fmtWonFromMan(r.netWorth)}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    function updateSavingsOutputsOnly() {
+      const taxRateMap = { normal: 0.154, prefer: 0.095, exempt: 0 };
+      let totalMaturity = 0;
+      const sLabels = [];
+      const sPrincipals = [];
+      const sInterests = [];
+      const now = new Date();
+      const curY = now.getFullYear();
+      const curM = now.getMonth() + 1;
+
+      state.savings.forEach((s, idx) => {
+        const isDeposit = s.type === 'deposit';
+        const m = Math.max(0, Number(s.monthly) || 0);
+        const r = Math.max(0, Number(s.rate) || 0) / 100;
+        const n = Math.max(0, Number(s.months) || 0);
+        const taxRate = taxRateMap[s.taxType] ?? 0.154;
+        const principal = isDeposit ? m : (m * n);
+        const preInterest = isDeposit ? (m * r * n / 12) : (m * r * n * (n + 1) / 24);
+        const afterInterest = preInterest * (1 - taxRate);
+        const maturity = principal + afterInterest;
+        totalMaturity += maturity;
+
+        let elapsed = n;
+        if (s.startYM && typeof s.startYM === 'string' && s.startYM.includes('-')) {
+          const [sy, sm] = s.startYM.split('-').map(Number);
+          if (sy && sm) elapsed = Math.max(0, Math.min(n, (curY - sy) * 12 + (curM - sm) + 1));
+        }
+        const accPrincipal = isDeposit ? (elapsed > 0 ? m : 0) : (m * elapsed);
+        const accAfterInterest = (isDeposit ? (m * r * elapsed / 12) : (m * r * elapsed * (elapsed + 1) / 24)) * (1 - taxRate);
+        const accumulated = Math.round(accPrincipal + accAfterInterest);
+
+        const accLabelEl = document.querySelector(`[data-s-acc-label="${idx}"]`);
+        const accValEl = document.querySelector(`[data-s-acc-val="${idx}"]`);
+        const intValEl = document.querySelector(`[data-s-int-val="${idx}"]`);
+        const matValEl = document.querySelector(`[data-s-mat-val="${idx}"]`);
+        if (accLabelEl) accLabelEl.textContent = `현재 누적 (${elapsed}/${n}개월)`;
+        if (accValEl) accValEl.textContent = fmtWonFromMan(accumulated);
+        if (intValEl) intValEl.textContent = `세후이자 +${fmtWonFromMan(afterInterest)} · `;
+        if (matValEl) matValEl.textContent = `만기 ${fmtWonFromMan(maturity)}`;
+
+        sLabels.push(s.name || (isDeposit ? '예금' : '적금'));
+        sPrincipals.push(Math.round(principal));
+        sInterests.push(Math.round(afterInterest));
+      });
+
+      const totalEl = document.getElementById('savTotalMaturity');
+      if (totalEl) totalEl.textContent = fmtWonFromMan(totalMaturity);
+
+      const sbCtx = document.getElementById('savingsBarChart')?.getContext('2d');
+      if (sbCtx) {
+        if (charts.savingsBar) charts.savingsBar.destroy();
+        charts.savingsBar = new Chart(sbCtx, {
+          type: 'bar',
+          data: {
+            labels: sLabels,
+            datasets: [
+              { label: '납입 원금', data: sPrincipals, backgroundColor: '#1E3A5F' },
+              { label: '세후 이자', data: sInterests, backgroundColor: '#10B981' },
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
+            scales: {
+              x: { stacked: true, ticks: { font: { size: 10 } } },
+              y: { stacked: true, ticks: { callback: (v) => v.toLocaleString() + '만', font: { size: 10 } } }
+            }
+          }
+        });
+      }
     }
 
     function renderSavings() {
@@ -1601,9 +1688,9 @@
       el.innerHTML = state.savings.map((s, idx) => {
         const type = s.type === 'deposit' ? 'deposit' : 'installment';
         const isDeposit = type === 'deposit';
-        const m = Number(s.monthly) || 0;
-        const r = (Number(s.rate) || 0) / 100;
-        const n = Number(s.months) || 0;
+        const m = Math.max(0, Number(s.monthly) || 0);
+        const r = Math.max(0, Number(s.rate) || 0) / 100;
+        const n = Math.max(0, Number(s.months) || 0);
         const taxRate = taxRateMap[s.taxType] ?? 0.154;
         const principal = isDeposit ? m : (m * n);
         const preInterest = isDeposit
@@ -1622,7 +1709,7 @@
             elapsed = Math.max(0, Math.min(n, (curY - sy) * 12 + (curM - sm) + 1));
           }
         }
-        const accPrincipal = isDeposit ? m : (m * elapsed);
+        const accPrincipal = isDeposit ? (elapsed > 0 ? m : 0) : (m * elapsed);
         const accAfterInterest = (isDeposit
           ? (m * r * elapsed / 12)
           : (m * r * elapsed * (elapsed + 1) / 24)) * (1 - taxRate);
@@ -1639,7 +1726,7 @@
                 <option value="installment" ${!isDeposit ? 'selected' : ''}>적금</option>
                 <option value="deposit" ${isDeposit ? 'selected' : ''}>예금</option>
               </select>
-              <input data-s-name="${idx}" type="text" value="${s.name}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-bold text-navy">
+              <input data-s-name="${idx}" type="text" value="${escapeHtml(s.name)}" class="input-field flex-1 min-w-0 px-2 py-1 text-xs font-bold text-navy">
               <button data-s-del="${idx}" type="button" class="text-slate-300 hover:text-rose-500 p-1">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
               </button>
@@ -1650,22 +1737,22 @@
                 <input data-s-startym="${idx}" type="month" value="${s.startYM || ''}" class="input-cream w-full px-2 py-1 text-xs font-semibold">
               </div>
               <div>
-                <p class="text-[10px] text-slate-400">현재 누적 (${elapsed}/${n}개월)</p>
-                <div class="w-full px-2 py-1 text-right text-xs font-bold text-emerald-700 bg-emerald-50 rounded-lg border border-emerald-200/70">${fmtWonFromMan(accumulated)}</div>
+                <p data-s-acc-label="${idx}" class="text-[10px] text-slate-400">현재 누적 (${elapsed}/${n}개월)</p>
+                <div data-s-acc-val="${idx}" class="w-full px-2 py-1 text-right text-xs font-bold text-emerald-700 bg-emerald-50 rounded-lg border border-emerald-200/70">${fmtWonFromMan(accumulated)}</div>
               </div>
             </div>
             <div class="grid grid-cols-3 gap-1.5">
               <div>
                 <p class="text-[10px] text-slate-400">${isDeposit ? '예치금(만)' : '월 납입(만)'}</p>
-                <input data-s-monthly="${idx}" type="number" value="${s.monthly}" class="input-field w-full px-2 py-1 text-right text-xs font-bold">
+                <input data-s-monthly="${idx}" type="number" min="0" value="${s.monthly}" class="input-field w-full px-2 py-1 text-right text-xs font-bold">
               </div>
               <div>
                 <p class="text-[10px] text-slate-400">금리(%)</p>
-                <input data-s-rate="${idx}" type="number" step="0.1" value="${s.rate}" class="input-cream w-full px-2 py-1 text-right text-xs font-bold">
+                <input data-s-rate="${idx}" type="number" min="0" step="0.1" value="${s.rate}" class="input-cream w-full px-2 py-1 text-right text-xs font-bold">
               </div>
               <div>
                 <p class="text-[10px] text-slate-400">기간(개월)</p>
-                <input data-s-months="${idx}" type="number" value="${s.months}" class="input-field w-full px-2 py-1 text-right text-xs font-bold">
+                <input data-s-months="${idx}" type="number" min="0" value="${s.months}" class="input-field w-full px-2 py-1 text-right text-xs font-bold">
               </div>
             </div>
             <div class="flex items-center justify-between pt-1 border-t border-slate-200/70">
@@ -1673,8 +1760,8 @@
                 ${Object.entries(taxLabelMap).map(([k, lbl]) => `<option value="${k}" ${s.taxType === k ? 'selected' : ''}>${lbl}</option>`).join('')}
               </select>
               <div class="text-right">
-                <span class="text-[10px] text-slate-500">세후이자 +${fmtWonFromMan(afterInterest)} · </span>
-                <span class="text-xs font-bold text-emerald-700">만기 ${fmtWonFromMan(maturity)}</span>
+                <span data-s-int-val="${idx}" class="text-[10px] text-slate-500">세후이자 +${fmtWonFromMan(afterInterest)} · </span>
+                <span data-s-mat-val="${idx}" class="text-xs font-bold text-emerald-700">만기 ${fmtWonFromMan(maturity)}</span>
               </div>
             </div>
           </div>
@@ -1689,6 +1776,7 @@
       }));
       el.querySelectorAll('[data-s-name]').forEach(inp => inp.addEventListener('change', (e) => {
         state.savings[Number(e.target.dataset.sName)].name = e.target.value;
+        updateSavingsOutputsOnly();
         onDataChange(false);
       }));
       el.querySelectorAll('[data-s-startym]').forEach(inp => inp.addEventListener('change', (e) => {
@@ -1696,15 +1784,18 @@
         onDataChange(true);
       }));
       el.querySelectorAll('[data-s-monthly]').forEach(inp => inp.addEventListener('input', (e) => {
-        state.savings[Number(e.target.dataset.sMonthly)].monthly = Number(e.target.value) || 0;
+        state.savings[Number(e.target.dataset.sMonthly)].monthly = Math.max(0, Number(e.target.value) || 0);
+        updateSavingsOutputsOnly();
         onDataChange(false);
       }));
       el.querySelectorAll('[data-s-rate]').forEach(inp => inp.addEventListener('input', (e) => {
-        state.savings[Number(e.target.dataset.sRate)].rate = Number(e.target.value) || 0;
+        state.savings[Number(e.target.dataset.sRate)].rate = Math.max(0, Number(e.target.value) || 0);
+        updateSavingsOutputsOnly();
         onDataChange(false);
       }));
       el.querySelectorAll('[data-s-months]').forEach(inp => inp.addEventListener('input', (e) => {
-        state.savings[Number(e.target.dataset.sMonths)].months = Number(e.target.value) || 0;
+        state.savings[Number(e.target.dataset.sMonths)].months = Math.max(0, Number(e.target.value) || 0);
+        updateSavingsOutputsOnly();
         onDataChange(false);
       }));
       el.querySelectorAll('[data-s-tax]').forEach(inp => inp.addEventListener('change', (e) => {
@@ -1791,6 +1882,9 @@
           });
           btn.classList.add('active', 'text-navy', 'bg-blue-50');
           btn.classList.remove('text-slate-400');
+          // 탭 전환 시 예적금 연동 등 최신 데이터 반영
+          if (target === 'assets') renderAssets(calculateAll());
+          if (target === 'savings') renderSavings();
           window.scrollTo({ top: 0, behavior: 'smooth' });
         });
       });
